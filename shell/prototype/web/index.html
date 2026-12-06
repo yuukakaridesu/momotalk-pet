@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yuuka Pet</title>
+<link rel="icon" type="image/png" href="/app/favicon.png">
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: transparent;
+    overflow: hidden;
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
+    -webkit-user-select: none; user-select: none;
+  }
+
+  #stage {
+    position: fixed; inset: 0; z-index: 1;
+    width: 100%; height: 100%;
+    display: block;
+    cursor: grab;
+  }
+  body.dragging #stage { cursor: grabbing; }
+
+  /* ---- Compact Blue Archive speech bubble (hugs right above her halo) ---- */
+  #bubble {
+    position: fixed;
+    left: 50%; top: 0;
+    width: max-content;
+    max-width: 268px;
+    min-width: 110px;
+    transform: translate(-50%, calc(-100% + 8px)) scale(0.94);
+    background: rgba(255, 255, 255, .96);
+    backdrop-filter: blur(12px);
+    color: #0f172a;
+    border: 1.5px solid rgba(56, 189, 248, .72);
+    border-top: 3px solid #38bdf8;
+    border-radius: 13px;
+    padding: 7px 12px 9px;
+    font-size: 13px; line-height: 1.5;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, .25);
+    z-index: 25;
+    opacity: 0;
+    transition: opacity .18s ease, transform .2s cubic-bezier(.22,1,.36,1);
+    pointer-events: none;
+    word-break: break-word;
+  }
+  #bubble.show {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  #bubble::after {
+    content: ""; position: absolute; left: 50%; bottom: -8px;
+    margin-left: -6px; width: 0; height: 0;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 8px solid rgba(56, 189, 248, .8);
+  }
+  #zh, #ja { white-space: pre-wrap; }
+  #ja {
+    display: block; margin-top: 3px;
+    font-size: 10.5px; color: #64748b; line-height: 1.35;
+  }
+  #ja:empty { display: none; }
+  #bubble.error {
+    border-color: rgba(239, 68, 68, .7);
+    border-top-color: #ef4444;
+    background: rgba(254, 242, 242, .97);
+    color: #991b1b;
+  }
+  #bubble.error::after { border-top-color: rgba(239, 68, 68, .75); }
+
+  /* ---- Subtle Blue Archive pearl-white status whisper ---- */
+  #status {
+    position: fixed;
+    left: 50%; bottom: 54px;
+    transform: translateX(-50%);
+    font-size: 11px; font-weight: 500; color: #0369a1;
+    background: rgba(255, 255, 255, .92);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(56, 189, 248, .5);
+    border-radius: 999px;
+    padding: 3px 11px;
+    max-width: 260px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, .12);
+    z-index: 28;
+    pointer-events: none;
+  }
+  #status:empty { display: none; }
+  #status.err {
+    background: rgba(254, 242, 242, .96);
+    border-color: rgba(239, 68, 68, .55);
+    color: #b91c1c;
+  }
+
+  /* ---- Official Blue Archive / MomoTalk pearl-white floating input card ---- */
+  #chat-pod {
+    position: fixed;
+    left: 50%; bottom: 10px;
+    width: 256px;
+    transform: translateX(-50%) translateY(10px) scale(0.95);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 30;
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 7px 6px 13px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, .93);
+    backdrop-filter: blur(16px);
+    border: 1.5px solid rgba(56, 189, 248, .58);
+    border-left: 4px solid #0ea5e9;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, .16), 0 2px 10px rgba(56, 189, 248, .18);
+    transition: opacity .18s ease, transform .22s cubic-bezier(.22,1,.36,1), border-color .16s ease;
+  }
+  #chat-pod::before {
+    content: "SENSEI";
+    position: absolute;
+    left: 10px; top: -10px;
+    padding: 1px 8px;
+    border-radius: 4px;
+    background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+    color: #fff;
+    font-size: 9px; font-weight: 700; letter-spacing: .9px;
+    font-family: Consolas, "Segoe UI", sans-serif;
+    transform: skewX(-12deg);
+    box-shadow: 0 2px 6px rgba(14, 165, 233, .35);
+    pointer-events: none;
+  }
+  #chat-pod.open {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+    pointer-events: auto;
+  }
+  #chat-pod:focus-within {
+    border-color: #0ea5e9;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, .18), 0 0 0 3px rgba(56, 189, 248, .22);
+  }
+  #text {
+    flex: 1; min-width: 0;
+    border: 0; background: transparent;
+    padding: 3px 0;
+    font-size: 12.5px; color: #0f172a;
+    font-family: inherit;
+    outline: none;
+    -webkit-user-select: text; user-select: text;
+  }
+  #text::placeholder { color: #94a3b8; }
+  #send {
+    border: 0; border-radius: 7px;
+    padding: 5px 11px;
+    font-size: 11.5px; font-weight: 600;
+    font-family: inherit;
+    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    color: #fff; cursor: pointer;
+    transform: skewX(-10deg);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .28);
+    transition: filter .14s ease, transform .1s ease;
+  }
+  #send span { display: inline-block; transform: skewX(10deg); }
+  #send:hover:not(:disabled) { filter: brightness(1.08); }
+  #send:active:not(:disabled) { transform: skewX(-10deg) scale(.94); }
+  #send:disabled { background: #cbd5e1; box-shadow: none; cursor: not-allowed; }
+
+  /* ---- Matching Blue Archive pearl-white floating context menu ---- */
+  #ctx-menu {
+    position: fixed;
+    left: 50%; top: 50%;
+    transform: scale(0.92);
+    transform-origin: top left;
+    min-width: 136px;
+    padding: 5px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, .95);
+    backdrop-filter: blur(16px);
+    border: 1.5px solid rgba(56, 189, 248, .55);
+    box-shadow: 0 12px 28px rgba(15, 23, 42, .18), 0 2px 10px rgba(56, 189, 248, .15);
+    z-index: 50;
+    opacity: 0;
+    pointer-events: none;
+    display: flex; flex-direction: column; gap: 2px;
+    transition: opacity .14s ease, transform .15s cubic-bezier(.22,1,.36,1);
+  }
+  #ctx-menu.open {
+    opacity: 1;
+    transform: scale(1);
+    pointer-events: auto;
+  }
+  .ctx-btn {
+    border: 0; border-radius: 8px;
+    background: transparent; color: #1e293b;
+    font-family: inherit; font-size: 12px; font-weight: 500;
+    padding: 6px 11px;
+    white-space: nowrap;
+    text-align: left; cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+    transition: background .12s ease, color .12s ease;
+  }
+  .ctx-btn:hover { background: rgba(56, 189, 248, .16); color: #0284c7; }
+  .ctx-btn.danger:hover { background: rgba(239, 68, 68, .12); color: #dc2626; }
+  .ctx-sep { height: 1px; background: rgba(148, 163, 184, .22); margin: 2px 6px; }
+  #mic-btn {
+    width: 28px; height: 28px; border-radius: 7px; border: 0;
+    background: rgba(56, 189, 248, .12); color: #0284c7;
+    display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
+    transition: background .15s, color .15s, transform .1s;
+  }
+  #mic-btn:hover { background: rgba(56, 189, 248, .22); }
+  #mic-btn.rec {
+    background: #fb869b; color: #fff;
+    box-shadow: 0 0 12px rgba(251, 134, 155, .65);
+    animation: micPulse 1.1s ease-in-out infinite;
+  }
+  #mic-btn:disabled { opacity: .4; cursor: default; }
+  @keyframes micPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+  }
+</style>
+<script src="/app/voice.js"></script>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div id="bubble" title="点击收起">
+  <div id="zh"></div>
+  <span id="ja"></span>
+</div>
+
+<div id="status">正在唤醒优香…</div>
+
+<div id="chat-pod">
+  <input id="text" type="text" placeholder="对优香说点什么…" autocomplete="off" disabled>
+  <button id="mic-btn" title="语音输入（Alt+V）" disabled>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/>
+    </svg>
+  </button>
+  <button id="send" title="发送" disabled><span>发送</span></button>
+</div>
+
+<div id="ctx-menu">
+  <button class="ctx-btn" id="m-talk"><span>&#128172;</span>跟优香说话</button>
+  <button class="ctx-btn" id="m-outfit"><span>&#128087;</span>切换服装</button>
+  <button class="ctx-btn" id="m-console"><span>&#9881;</span>打开控制中心</button>
+  <div class="ctx-sep"></div>
+  <button class="ctx-btn" id="m-hide"><span>&#127769;</span>隐藏到托盘</button>
+  <button class="ctx-btn danger" id="m-quit"><span>&#10005;</span>彻底退出</button>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "/app/vendor/three.module.js",
+    "three/addons/": "/app/vendor/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const OUTFIT_ORDER = ['original', 'pajama', 'sportswear'];
+let currentOutfit = 'original';
+const WANT_HEIGHT = 1.0;
+let userFracH = Math.max(0.38, Math.min(0.78, parseFloat(localStorage.getItem('yuuka_scale') || '0.56') || 0.56));
+let isPickedUp = false;
+const charHitBox = { left: 60, right: 270, top: 60, bottom: 440, valid: false };
+const cursorLook = { x: 0, y: 0, inside: false };
+
+const canvas = document.getElementById('stage');
+const bubble = document.getElementById('bubble');
+const zhEl = document.getElementById('zh');
+const jaEl = document.getElementById('ja');
+const statusEl = document.getElementById('status');
+const chatPod = document.getElementById('chat-pod');
+const micBtn = document.getElementById('mic-btn');
+const sendBtn = document.getElementById('send');
+const textEl = document.getElementById('text');
+const ctxMenu = document.getElementById('ctx-menu');
+const shell = window.yuukaShell || null;
+
+bubble.addEventListener('click', () => hideBubble());
+
+// ------------------------------------------------------------------ renderer
+const renderer = new THREE.WebGLRenderer({
+  canvas, alpha: true, antialias: true,
+  powerPreference: 'high-performance',
+  premultipliedAlpha: false,
+});
+renderer.setClearAlpha(0);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(26, 1, 0.05, 100);
+
+// Clean Blue Archive Cafe lighting: warm-white key + sky-blue bounce
+scene.add(new THREE.HemisphereLight(0xffffff, 0xdbeafe, 1.50));
+const key = new THREE.DirectionalLight(0xfffaf6, 1.30);
+key.position.set(0.42, 1.35, 1.9);
+scene.add(key);
+
+// Soft elliptical ground shadow right under Yuuka's boots
+let groundShadow = null;
+(function createGroundShadow() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 4, 64, 64, 58);
+  grad.addColorStop(0, 'rgba(15, 23, 42, 0.36)');
+  grad.addColorStop(0.55, 'rgba(15, 23, 42, 0.14)');
+  grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+  groundShadow = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.22), mat);
+  groundShadow.rotation.x = -Math.PI / 2;
+  groundShadow.position.set(0, 0.002, 0);
+  groundShadow.visible = false;
+  scene.add(groundShadow);
+})();
+
+// -------------------------------------------- Blue Archive MX-Style Shader
+function makeToonRamp(levels) {
+  const data = new Uint8Array(levels.length * 4);
+  for (let i = 0; i < levels.length; i++) {
+    const v = levels[i];
+    data[i * 4] = v; data[i * 4 + 1] = v; data[i * 4 + 2] = v; data[i * 4 + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, levels.length, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+const BODY_TOON_RAMP = makeToonRamp([216, 248, 255]);
+const FACE_TOON_RAMP = makeToonRamp([244, 255, 255]);
+
+// GLSL snippet: Contrast-Adaptive Texture Sharpening (makes 512px BA textures crisp!)
+const CAS_MAP_FRAGMENT = `
+#ifdef USE_MAP
+  vec2 texSize = vec2(textureSize(map, 0));
+  vec2 px = 0.85 / max(texSize, vec2(128.0));
+  vec4 cC = texture2D(map, vMapUv);
+  vec4 cN = texture2D(map, vMapUv + vec2(0.0, px.y));
+  vec4 cS = texture2D(map, vMapUv - vec2(0.0, px.y));
+  vec4 cE = texture2D(map, vMapUv + vec2(px.x, 0.0));
+  vec4 cW = texture2D(map, vMapUv - vec2(px.x, 0.0));
+  vec4 blur = (cN + cS + cE + cW) * 0.25;
+  vec4 sharp = clamp(cC + (cC - blur) * 0.55, 0.0, 1.0);
+  sharp.a = cC.a;
+  diffuseColor *= sharp;
+#endif
+`;
+
+function buildAnimeMaterial(origMat, meshName) {
+  if (!origMat) return origMat;
+  const name = (origMat.name || '') + ' ' + (meshName || '');
+  const map = origMat.map || null;
+  if (map) {
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
+    map.needsUpdate = true;
+  }
+
+  // 1) Halo: luminous cyan-white glow
+  if (/Halo/i.test(name)) {
+    return new THREE.MeshBasicMaterial({
+      name: origMat.name,
+      map,
+      color: new THREE.Color(1.35, 1.48, 1.65),
+      transparent: true,
+      alphaTest: 0.08,
+      side: THREE.DoubleSide,
+    });
+  }
+
+  // 2) Eyes & Mouths: unlit vivid anime colors + crisp sharpening
+  if (/EyeMouth|Mouth_/i.test(name)) {
+    const m = new THREE.MeshBasicMaterial({
+      name: origMat.name,
+      map,
+      alphaTest: 0.45,
+      transparent: false,
+      side: THREE.DoubleSide,
+    });
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', CAS_MAP_FRAGMENT);
+    };
+    return m;
+  }
+
+  // 3) Face: luminous warm-rosy anime skin (zero muddy chin/cheek shadow!)
+  if (/Face/i.test(name)) {
+    const m = new THREE.MeshToonMaterial({
+      name: origMat.name,
+      map,
+      color: new THREE.Color(1.03, 1.00, 1.01),
+      gradientMap: FACE_TOON_RAMP,
+      side: THREE.DoubleSide,
+    });
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', CAS_MAP_FRAGMENT);
+    };
+    return m;
+  }
+
+  // 3b) Eyebrow: often untextured (uses base colorFactor, NOT white!)
+  if (/Eyebrow/i.test(name)) {
+    const baseCol = (origMat.color && (origMat.color.r < 0.9 || origMat.color.g < 0.9 || origMat.color.b < 0.9))
+      ? origMat.color.clone()
+      : (map ? new THREE.Color(1, 1, 1) : new THREE.Color(0x3a3468));
+    return new THREE.MeshBasicMaterial({
+      name: origMat.name,
+      map,
+      color: baseCol,
+      side: THREE.DoubleSide,
+    });
+  }
+
+  // 4) Hair & Body: sharpened textures + warm/cool anime cel-tint + hair sheen + crisp cyan rim light
+  const isHair = /Hair/i.test(name);
+  const baseColor = (!map && origMat.color)
+    ? origMat.color.clone()
+    : new THREE.Color(1.02, 1.02, 1.05);
+  const m = new THREE.MeshToonMaterial({
+    name: origMat.name,
+    map,
+    color: baseColor,
+    gradientMap: BODY_TOON_RAMP,
+    side: THREE.DoubleSide,
+    alphaTest: origMat.alphaTest || 0,
+    transparent: !!origMat.transparent,
+  });
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', CAS_MAP_FRAGMENT);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <dithering_fragment>',
+      `
+      vec3 N = normalize(vNormal);
+      vec3 V = normalize(vViewPosition);
+      float ndv = max(dot(N, V), 0.0);
+      float rim = smoothstep(0.56, 0.94, 1.0 - ndv);
+      gl_FragColor.rgb += vec3(0.28, 0.40, 0.56) * rim * 0.48;
+      ${isHair ? `
+      // Subtle Blue Archive angel-ring hair specular highlight
+      vec3 H = normalize(V + normalize(vec3(0.3, 0.8, 1.0)));
+      float spec = smoothstep(0.86, 0.96, max(dot(N, H), 0.0));
+      gl_FragColor.rgb += vec3(0.22, 0.24, 0.42) * spec * 0.55;
+      ` : ''}
+      #include <dithering_fragment>
+      `
+    );
+  };
+  return m;
+}
+
+// Crisp Inverted-Hull Anime Outline material for SkinnedMeshes (Body & Hair)
+function makeOutlineMaterial() {
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0x221e3a,
+    side: THREE.BackSide,
+    depthWrite: true,
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `
+      transformed += normalize(objectNormal) * 0.0024;
+      #include <project_vertex>
+      `
+    );
+  };
+  return mat;
+}
+const OUTLINE_MAT = makeOutlineMaterial();
+
+function attachAnimeOutlines(root) {
+  const targets = [];
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const n = (o.name || '') + ' ' + ((o.material && o.material.name) || '');
+    if (/Body|Hair/i.test(n) && !/Mouth|Weapon|Calculator|Prop/i.test(n)) {
+      targets.push(o);
+    }
+  });
+  for (const mesh of targets) {
+    if (!mesh.parent) continue;
+    const outline = new THREE.SkinnedMesh(mesh.geometry, OUTLINE_MAT);
+    outline.name = mesh.name + '__outline';
+    outline.bind(mesh.skeleton, mesh.bindMatrix);
+    outline.frustumCulled = false;
+    outline.renderOrder = -1;
+    mesh.parent.add(outline);
+  }
+}
+
+let model = null;
+let haloNode = null;
+let haloBaseY = 0;
+
+// ---- Animation, lip-sync & expression state ----
+let mixer = null;
+const animActions = new Map();
+let baseIdleAction = null;
+let activeAction = null;
+let oneShotTimer = null;
+const mouthMeshes = new Map();
+const rigBones = { head: null, neck: null, spine: null };
+
+const animState = {
+  emotion: 'neutral',
+  motion: 'idle',
+  gaze: 'at_user',
+  motionT: 0,
+  motionDur: 0,
+  speaking: false,
+  rms: 0,
+  smoothRms: 0,
+  activeMouth: 'Mouth_404',
+  resetTimer: null,
+  gazeYaw: 0,
+  gazePitch: 0,
+  syntheticSpeakUntil: 0,
+};
+
+const clock = new THREE.Clock();
+const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
+const _v = new THREE.Vector3();
+
+window.__yuukaDebug = {
+  three: THREE.REVISION, modelLoaded: false, modelError: null,
+  keptRoots: [], hiddenRoots: [], fit: null,
+  tris: 0, meshes: 0, skinned: 0,
+  clips: [], mouthMeshes: [], bones: {},
+};
+
+function measureBox(obj, precise) {
+  const box = new THREE.Box3();
+  box.makeEmpty();
+  obj.updateMatrixWorld(true);
+  obj.traverse((o) => {
+    if (!o.isMesh || /__outline$/.test(o.name || '')) return;
+    let p = o, vis = true;
+    while (p) { if (p.visible === false) { vis = false; break; } p = p.parent; }
+    if (!vis) return;
+    const g = o.geometry;
+    const pos = g && g.attributes && g.attributes.position;
+    if (!pos) return;
+    const skinned = o.isSkinnedMesh && typeof o.getVertexPosition === 'function';
+    if (precise && skinned) {
+      for (let i = 0; i < pos.count; i++) {
+        o.getVertexPosition(i, _v).applyMatrix4(o.matrixWorld);
+        box.expandByPoint(_v);
+      }
+    } else if (skinned) {
+      if (o.boundingBox) box.union(new THREE.Box3().copy(o.boundingBox).applyMatrix4(o.matrixWorld));
+    } else {
+      if (!g.boundingBox) g.computeBoundingBox();
+      box.union(new THREE.Box3().copy(g.boundingBox).applyMatrix4(o.matrixWorld));
+    }
+  });
+  return box;
+}
+
+const MAGENTA = [255, 0, 255];
+let _rt = null;
+let weaponRoots = [];
+
+function measureOnScreen() {
+  const w = renderer.domElement.width;
+  const h = renderer.domElement.height;
+  if (!w || !h) return null;
+  const restore = [];
+  for (const r of weaponRoots) {
+    if (r.visible) { r.visible = false; restore.push(r); }
+  }
+  try {
+    if (!_rt || _rt.width !== w || _rt.height !== h) {
+      if (_rt) _rt.dispose();
+      _rt = new THREE.WebGLRenderTarget(w, h);
+    }
+    const prevBg = scene.background;
+    const prevTarget = renderer.getRenderTarget();
+    const prevClear = new THREE.Color();
+    renderer.getClearColor(prevClear);
+    const prevClearAlpha = renderer.getClearAlpha();
+
+    scene.background = new THREE.Color(0xff00ff);
+    renderer.setRenderTarget(_rt);
+    renderer.setClearColor(0xff00ff, 1);
+    renderer.clear();
+    renderer.render(scene, camera);
+
+    const buf = new Uint8Array(w * h * 4);
+    renderer.readRenderTargetPixels(_rt, 0, 0, w, h, buf);
+
+    renderer.setRenderTarget(prevTarget);
+    renderer.setClearColor(prevClear, prevClearAlpha);
+    scene.background = prevBg;
+
+    let minX = w, maxX = -1, minY = h, maxY = -1, count = 0, sumX = 0;
+    for (let y = 0; y < h; y++) {
+      const row = y * w * 4;
+      for (let x = 0; x < w; x++) {
+        const i = row + x * 4;
+        const dr = Math.abs(buf[i] - MAGENTA[0]);
+        const dg = buf[i + 1];
+        const db = Math.abs(buf[i + 2] - MAGENTA[2]);
+        if (dr > 28 || dg > 28 || db > 28) {
+          count++;
+          sumX += x;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < 0) return { w, h, empty: true };
+    return {
+      w, h, empty: false, pixels: count,
+      minX, maxX, minY, maxY,
+      fracW: (maxX - minX + 1) / w,
+      fracH: (maxY - minY + 1) / h,
+      // Use visual center-of-mass (meanX) instead of (minX+maxX)/2 so a stray
+      // hair/prop pixel on one side never pushes Yuuka off-center!
+      centerX: (sumX / count) / w,
+      centerY: ((minY + maxY) / 2) / h,
+    };
+  } finally {
+    for (const r of restore) r.visible = true;
+  }
+}
+
+function fitCamera(targetFracH, targetCenterY, iterations) {
+  const fovRad = camera.fov * Math.PI / 180;
+  let last = null;
+  for (let i = 0; i < (iterations || 4); i++) {
+    const m = measureOnScreen();
+    if (!m || m.empty) return last;
+    last = m;
+    const visibleH = 2 * camera.position.z * Math.tan(fovRad / 2);
+    const visibleW = visibleH * camera.aspect;
+    camera.position.z *= (m.fracH / targetFracH);
+    camera.position.y += (m.centerY - targetCenterY) * visibleH;
+    camera.position.x += (m.centerX - 0.5) * visibleW;
+    camera.lookAt(camera.position.x, camera.position.y, 0);
+  }
+  return measureOnScreen();
+}
+
+// ------------------------------------------------------------------ load model
+const loader = new GLTFLoader();
+loadOutfit(localStorage.getItem('yuuka_outfit') || 'original');
+
+function loadOutfit(outfitKey) {
+  const key = outfitKey || 'original';
+  currentOutfit = key;
+  try { localStorage.setItem('yuuka_outfit', key); } catch (e) {}
+  const url = '/api/model/' + encodeURIComponent(key) + '.glb';
+  setStatus(key === 'original' ? '正在唤醒优香…' : '正在换装…');
+  haloNode = null;
+  if (model) {
+    try {
+      if (mixer) { mixer.stopAllAction(); mixer = null; }
+      scene.remove(model);
+      model = null;
+    } catch (e) {}
+  }
+  loader.load(url, onLoaded, undefined, onLoadError);
+}
+window.__yuukaSetOutfit = loadOutfit;
+
+function onLoadError(err) {
+  setStatus('模型加载失败：' + (err && err.message ? err.message : err), true);
+  window.__yuukaDebug.modelError = String((err && err.message) || err);
+}
+
+function onLoaded(gltf) {
+  const root = gltf.scene;
+
+  const keep = new Set();
+  root.traverse((o) => {
+    if (o.isSkinnedMesh) {
+      let p = o;
+      while (p.parent && p.parent !== root) p = p.parent;
+      if (p !== root) keep.add(p);
+    }
+  });
+
+  // Rescue Yuuka's official Halo mesh & attach cleanly to root
+  let foundHalo = null;
+  root.traverse((o) => {
+    if (o.isMesh && /Halo/i.test(o.name || (o.material && o.material.name) || '')) {
+      foundHalo = o;
+    }
+  });
+  if (foundHalo) {
+    root.updateMatrixWorld(true);
+    root.attach(foundHalo);
+    foundHalo.visible = true;
+    keep.add(foundHalo);
+    haloNode = foundHalo;
+    haloBaseY = foundHalo.position.y;
+  }
+
+  const hidden = [];
+  for (const child of [...root.children]) {
+    if (!keep.has(child)) {
+      child.visible = false;
+      hidden.push(child.name || '(unnamed)');
+    }
+  }
+  window.__yuukaDebug.keptRoots = [...keep].map((c) => c.name);
+  window.__yuukaDebug.hiddenRoots = hidden;
+
+  const DETACHED = /Weapon|Calculator|SkillProp|GymProp/i;
+  const figureRoots = [...keep].filter((c) => !DETACHED.test(c.name || ''));
+  const rootsToMeasure = figureRoots.length ? figureRoots : [...keep];
+  weaponRoots = [...keep].filter((c) => DETACHED.test(c.name || ''));
+
+  const showProps = /[?&]props=1/.test(location.search);
+  const showWeapon = showProps || /[?&]weapon=1/.test(location.search);
+  for (const r of [...keep]) {
+    if (/Calculator|SkillProp|GymProp/i.test(r.name || '') && !showProps) r.visible = false;
+    if (/Weapon/i.test(r.name || '') && !showWeapon) r.visible = false;
+  }
+
+  mouthMeshes.clear();
+  rigBones.head = rigBones.neck = rigBones.spine = null;
+  root.traverse((o) => {
+    if (o.isMesh && /Mouth_\d+$/i.test(o.name || '') && o.morphTargetInfluences && o.morphTargetInfluences.length) {
+      mouthMeshes.set(o.name, o);
+    }
+    if (o.isBone) {
+      if (/^Bip001[ _]Head$/i.test(o.name)) rigBones.head = o;
+      else if (/^Bip001[ _]Neck$/i.test(o.name)) rigBones.neck = o;
+      else if (/^Bip001[ _]Spine1$/i.test(o.name)) rigBones.spine = o;
+    }
+  });
+  window.__yuukaDebug.mouthMeshes = [...mouthMeshes.keys()].sort();
+  window.__yuukaDebug.bones = {
+    head: !!rigBones.head, neck: !!rigBones.neck, spine: !!rigBones.spine,
+  };
+
+  animActions.clear();
+  mixer = new THREE.AnimationMixer(root);
+  const clips = gltf.animations || [];
+  for (const clip of clips) {
+    animActions.set(clip.name, mixer.clipAction(clip));
+  }
+  window.__yuukaDebug.clips = clips.map((c) => c.name);
+
+  const idleName = ['Cafe_Idle', 'Formation_Idle', 'Stand_Idle', 'Normal_Idle']
+    .find((n) => animActions.has(n)) || (clips[0] && clips[0].name);
+  if (idleName) {
+    baseIdleAction = animActions.get(idleName);
+    baseIdleAction.setLoop(THREE.LoopRepeat, Infinity);
+    baseIdleAction.reset().play();
+    activeAction = baseIdleAction;
+    mixer.update(0.05);
+    root.updateMatrixWorld(true);
+    window.__yuukaDebug.idleClip = idleName;
+  }
+
+  function measureRoots(list, precise) {
+    const b = new THREE.Box3();
+    b.makeEmpty();
+    for (const r of list) b.union(measureBox(r, precise));
+    return b;
+  }
+
+  const box = measureRoots(rootsToMeasure, true);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const h = size.y || 1;
+  const s = WANT_HEIGHT / h;
+  root.scale.setScalar(s);
+
+  const figBox0 = measureRoots(rootsToMeasure, true);
+  const bc = new THREE.Vector3();
+  figBox0.getCenter(bc);
+  root.position.x -= bc.x;
+  root.position.z -= bc.z;
+  root.position.y -= figBox0.min.y;
+
+  scene.add(root);
+  model = root;
+
+  // Upgrade materials to Blue Archive cel-shading + CAS sharpen + anime outlines!
+  root.traverse((o) => {
+    if (!o.isMesh || /__outline$/.test(o.name || '')) return;
+    o.frustumCulled = false;
+    if (Array.isArray(o.material)) {
+      o.material = o.material.map((m) => buildAnimeMaterial(m, o.name));
+    } else if (o.material) {
+      o.material = buildAnimeMaterial(o.material, o.name);
+    }
+  });
+  attachAnimeOutlines(root);
+
+  if (groundShadow) groundShadow.visible = false;
+  camera.position.set(0, 0.50, 2.0);
+  camera.lookAt(0, 0.50, 0);
+  // Lift her feet slightly (centerY 0.55) so the BA pearl-white input card sits
+  // cleanly BELOW her slippers without overlapping her legs!
+  const fit = fitCamera(userFracH, 0.55, 6);
+  _lastFitW = window.innerWidth;
+  _lastFitH = window.innerHeight;
+  window.__yuukaDebug.fit = fit;
+  if (groundShadow) groundShadow.visible = true;
+
+  updateBubbleAnchor(fit);
+  if (engineReady && !busy) setStatus('');
+  window.__yuukaDebug.modelLoaded = true;
+}
+
+// --------------------------------------------------------------------- resize
+let _refitTimer = null;
+let _lastFitW = 0, _lastFitH = 0;
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  // Never refit camera during drag/pickup (curled-up Formation_Pickup is shorter
+  // and would trick fitCamera into zooming way in!) or on 1px DPI jitter.
+  if (model && !isPickedUp && !dragActive &&
+      (Math.abs(w - _lastFitW) > 8 || Math.abs(h - _lastFitH) > 8)) {
+    clearTimeout(_refitTimer);
+    _refitTimer = setTimeout(() => {
+      if (isPickedUp || dragActive || !model) return;
+      _lastFitW = window.innerWidth;
+      _lastFitH = window.innerHeight;
+      if (groundShadow) groundShadow.visible = false;
+      const m = fitCamera(userFracH, 0.55, 4);
+      if (groundShadow) groundShadow.visible = !isPickedUp;
+      window.__yuukaDebug.fit = m;
+      updateBubbleAnchor(m);
+      if (bubble.classList.contains('show')) placeBubble();
+    }, 150);
+  }
+}
+window.addEventListener('resize', resize);
+resize();
+
+const bubbleAnchor = { x: 0, y: 0, valid: false };
+
+function updateBubbleAnchor(m) {
+  if (!m || m.empty) { bubbleAnchor.valid = false; charHitBox.valid = false; return; }
+  const dpr = m.w / Math.max(1, window.innerWidth);
+  bubbleAnchor.x = (m.centerX * m.w) / dpr;
+  bubbleAnchor.y = (m.h - m.maxY) / dpr;
+  bubbleAnchor.valid = true;
+
+  // Record character hit-box in CSS pixels for dynamic click-through
+  const pad = 16;
+  const feetY = (m.h - m.minY) / dpr;
+  charHitBox.left = Math.max(0, (m.minX / dpr) - pad);
+  charHitBox.right = Math.min(window.innerWidth, (m.maxX / dpr) + pad);
+  charHitBox.top = Math.max(0, ((m.h - m.maxY) / dpr) - pad);
+  charHitBox.bottom = Math.min(window.innerHeight, feetY + pad);
+  charHitBox.valid = true;
+
+  // Hug the SENSEI input card tightly right beneath Yuuka's slippers/boots (~14px gap)
+  const podTop = Math.min(window.innerHeight - 54, Math.max(120, Math.round(feetY + 14)));
+  chatPod.style.bottom = 'auto';
+  chatPod.style.top = podTop + 'px';
+  statusEl.style.bottom = 'auto';
+  statusEl.style.top = Math.min(window.innerHeight - 26, podTop + 4) + 'px';
+}
+
+function placeBubble() {
+  if (!bubbleAnchor.valid) return;
+  bubble.style.left = bubbleAnchor.x + 'px';
+  const h = bubble.offsetHeight || 72;
+  let top = bubbleAnchor.y - 6;
+  if (top < h + 6) top = h + 6;
+  bubble.style.top = top + 'px';
+}
+
+// --------------------------------------------------- Animation & Lip-Sync
+function applyMouth(suffix) {
+  if (!mouthMeshes.size) return;
+  // Support both Mouth_404 (Original) and CH0284_...Mouth_401 (Pajama/Sportswear)
+  let picked = null;
+  for (const name of mouthMeshes.keys()) {
+    if (name === suffix || name.endsWith(suffix)) { picked = name; break; }
+  }
+  if (!picked) picked = mouthMeshes.keys().next().value;
+  for (const [name, mesh] of mouthMeshes) {
+    mesh.morphTargetInfluences[0] = (name === picked) ? 0.0 : 1.0;
+  }
+  animState.activeMouth = picked;
+}
+
+function restingMouthFor(emotion) {
+  switch (emotion) {
+    case 'happy': return 'Mouth_704';
+    case 'annoyed':
+    case 'worried':
+    case 'stern':
+    case 'embarrassed': return 'Mouth_604';
+    case 'surprised': return 'Mouth_504';
+    case 'sleepy': return 'Mouth_401';
+    default: return 'Mouth_404';
+  }
+}
+
+function playOneShot(clipName, fadeIn = 0.22, fadeOut = 0.30) {
+  if (!mixer || !baseIdleAction || !animActions.has(clipName) || isPickedUp) return false;
+  if (clipName === (baseIdleAction.getClip && baseIdleAction.getClip().name)) return false;
+  clearTimeout(oneShotTimer);
+  const next = animActions.get(clipName);
+  const prev = activeAction || baseIdleAction;
+  next.stopFading();
+  next.reset();
+  next.setLoop(THREE.LoopOnce, 1);
+  next.clampWhenFinished = true;
+  next.enabled = true;
+  next.paused = false;
+  next.setEffectiveTimeScale(1);
+  if (prev && prev !== next) {
+    prev.stopFading();
+    prev.fadeOut(fadeIn);
+    next.setEffectiveWeight(1).fadeIn(fadeIn).play();
+  } else {
+    next.setEffectiveWeight(1).play();
+  }
+  activeAction = next;
+  const durMs = Math.max(400, (next.getClip().duration - fadeOut) * 1000);
+  oneShotTimer = setTimeout(() => {
+    if (!isPickedUp && activeAction === next && baseIdleAction) {
+      switchLoopAction(baseIdleAction, fadeOut);
+    }
+  }, durMs);
+  return true;
+}
+
+function setExpression(emotion, motion, gaze, holdMs = 5500) {
+  animState.emotion = emotion || 'neutral';
+  animState.motion = motion || 'idle';
+  animState.gaze = gaze || 'at_user';
+  animState.motionT = 0;
+  animState.motionDur = (animState.motion && animState.motion !== 'idle') ? 1.5 : 0;
+  if (!animState.speaking) applyMouth(restingMouthFor(animState.emotion));
+
+  if (animState.motion === 'startle' || animState.emotion === 'surprised') {
+    playOneShot('Vital_Panic', 0.18, 0.35);
+  } else if (animState.emotion === 'happy' || animState.emotion === 'embarrassed') {
+    playOneShot('Cafe_Reaction', 0.25, 0.40);
+  } else if (animState.motion === 'point') {
+    playOneShot('Normal_Callsign', 0.22, 0.35);
+  }
+
+  clearTimeout(animState.resetTimer);
+  if (holdMs > 0) {
+    animState.resetTimer = setTimeout(() => {
+      if (!animState.speaking) {
+        animState.emotion = 'neutral';
+        animState.motion = 'idle';
+        animState.gaze = 'at_user';
+      }
+    }, holdMs);
+  }
+}
+
+let audioCtx = null, analyser = null, analyserBuf = null;
+function ensureAudioAnalyser() {
+  if (audioCtx && analyser) {
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return true;
+  }
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return false;
+    audioCtx = new Ctx();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.35;
+    analyser.connect(audioCtx.destination);
+    analyserBuf = new Uint8Array(analyser.fftSize);
+    return true;
+  } catch (e) { return false; }
+}
+
+function sampleAudioRms() {
+  if (!analyser || !analyserBuf) return 0;
+  analyser.getByteTimeDomainData(analyserBuf);
+  let sum = 0;
+  for (let i = 0; i < analyserBuf.length; i++) {
+    const v = (analyserBuf[i] - 128) / 128;
+    sum += v * v;
+  }
+  return Math.sqrt(sum / analyserBuf.length);
+}
+
+function updateLipSync(dt, nowSec) {
+  let rms = 0;
+  if (animState.speaking) {
+    rms = sampleAudioRms();
+    if (rms < 0.002 && nowSec < animState.syntheticSpeakUntil) {
+      rms = 0.09 + 0.08 * Math.abs(Math.sin(nowSec * 14.0)) * Math.max(0.2, Math.sin(nowSec * 3.7));
+    }
+  }
+  animState.rms = rms;
+  const alpha = rms > animState.smoothRms ? Math.min(1, dt * 28) : Math.min(1, dt * 14);
+  animState.smoothRms += (rms - animState.smoothRms) * alpha;
+
+  if (animState.speaking) {
+    const v = animState.smoothRms;
+    if (v < 0.022) applyMouth(restingMouthFor(animState.emotion));
+    else if (v < 0.075) applyMouth('Mouth_402');
+    else if (v < 0.155) applyMouth('Mouth_504');
+    else {
+      const wide = (animState.emotion === 'stern' || animState.emotion === 'worried' || animState.emotion === 'annoyed')
+        ? 'Mouth_504' : 'Mouth_502';
+      applyMouth(wide);
+    }
+  } else {
+    applyMouth(restingMouthFor(animState.emotion));
+  }
+}
+
+const _pWorldQ = new THREE.Quaternion();
+const _pInvQ = new THREE.Quaternion();
+const _wDeltaQ = new THREE.Quaternion();
+const _localDeltaQ = new THREE.Quaternion();
+const _savedBoneQ = new Map();
+
+function applyWorldDelta(bone, yaw, pitch, roll) {
+  if (!bone || !bone.parent) return;
+  if (Math.abs(yaw) < 1e-4 && Math.abs(pitch) < 1e-4 && Math.abs(roll) < 1e-4) return;
+  if (!_savedBoneQ.has(bone)) _savedBoneQ.set(bone, bone.quaternion.clone());
+  bone.parent.updateWorldMatrix(true, false);
+  bone.parent.getWorldQuaternion(_pWorldQ);
+  _pInvQ.copy(_pWorldQ).invert();
+  _euler.set(pitch, yaw, roll, 'YXZ');
+  _wDeltaQ.setFromEuler(_euler);
+  _localDeltaQ.copy(_pInvQ).multiply(_wDeltaQ).multiply(_pWorldQ);
+  bone.quaternion.premultiply(_localDeltaQ);
+}
+
+function restoreBoneOverlays() {
+  for (const [bone, q] of _savedBoneQ) bone.quaternion.copy(q);
+  _savedBoneQ.clear();
+}
+
+function applyBoneOverlays(dt) {
+  if (!rigBones.head) return;
+  let tgtYaw = 0, tgtPitch = 0;
+  if (animState.gaze === 'away') { tgtYaw = 0.16; tgtPitch = -0.02; }
+  else if (animState.gaze === 'down') { tgtYaw = 0.0; tgtPitch = 0.14; }
+  else if (!animState.speaking) {
+    tgtYaw = cursorLook.x * 0.15;
+    tgtPitch = cursorLook.y * 0.09;
+  }
+  const k = Math.min(1, dt * 6);
+  animState.gazeYaw += (tgtYaw - animState.gazeYaw) * k;
+  animState.gazePitch += (tgtPitch - animState.gazePitch) * k;
+
+  let mPitch = 0, mYaw = 0, mRoll = 0, sPitch = 0;
+  if (animState.motionDur > 0 && animState.motionT < animState.motionDur) {
+    animState.motionT += dt;
+    const p = Math.min(1, animState.motionT / animState.motionDur);
+    const env = Math.sin(p * Math.PI);
+    switch (animState.motion) {
+      case 'nod': mPitch = 0.11 * Math.sin(p * Math.PI * 3) * env; break;
+      case 'shake_head': mYaw = 0.14 * Math.sin(p * Math.PI * 3.5) * env; break;
+      case 'tilt': mRoll = 0.11 * env; break;
+      case 'sigh': mPitch = 0.12 * env; sPitch = 0.04 * env; break;
+      case 'startle': mPitch = -0.09 * Math.sin(p * Math.PI * 2) * (1 - p); break;
+      case 'cross_arms': mYaw = -0.07 * env; mRoll = 0.04 * env; break;
+    }
+  }
+
+  applyWorldDelta(rigBones.spine, 0, sPitch, 0);
+  applyWorldDelta(rigBones.neck, animState.gazeYaw * 0.30, animState.gazePitch * 0.30, 0);
+  applyWorldDelta(rigBones.head, animState.gazeYaw * 0.70 + mYaw, animState.gazePitch * 0.70 + mPitch, mRoll);
+}
+
+window.__yuukaAnim = {
+  state: () => ({
+    clip: activeAction && activeAction.getClip ? activeAction.getClip().name : null,
+    mouth: animState.activeMouth,
+    emotion: animState.emotion,
+    motion: animState.motion,
+    gaze: animState.gaze,
+    speaking: animState.speaking,
+    rms: +animState.smoothRms.toFixed(4),
+  }),
+  setExpression,
+  playClip: playOneShot,
+  testLipSync: (sec = 2.0) => {
+    const now = performance.now() / 1000;
+    animState.speaking = true;
+    animState.syntheticSpeakUntil = now + sec;
+    setTimeout(() => { animState.speaking = false; }, sec * 1000);
+  },
+};
+
+function tick() {
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const nowSec = performance.now() / 1000;
+  if (mixer) {
+    mixer.update(dt);
+    applyBoneOverlays(dt);
+    updateLipSync(dt, nowSec);
+  }
+  // Gentle floating halo bob like in Blue Archive!
+  if (haloNode) {
+    haloNode.position.y = haloBaseY + Math.sin(nowSec * 2.1) * 0.006;
+  }
+  // Natural pendulum sway while lifted in Formation_Pickup
+  if (model) {
+    const tgtSway = isPickedUp ? Math.max(-0.18, Math.min(0.18, -dragVelX * 0.012)) : 0;
+    smoothSway += (tgtSway - smoothSway) * Math.min(1, dt * 10);
+    dragVelX *= 0.85;
+    model.rotation.z = smoothSway;
+  }
+  renderer.render(scene, camera);
+  restoreBoneOverlays();
+}
+tick();
+
+// ------------------------------------------------------------ Bubble & Status
+let bubbleAutoHide = null;
+function showBubble(zh, ja, isError, autoHideMs = 9000) {
+  zhEl.textContent = zh || '';
+  jaEl.textContent = ja || '';
+  bubble.classList.toggle('error', !!isError);
+  placeBubble();
+  bubble.classList.add('show');
+  clearTimeout(bubbleAutoHide);
+  if (autoHideMs > 0) {
+    bubbleAutoHide = setTimeout(() => {
+      if (!animState.speaking) hideBubble();
+    }, autoHideMs);
+  }
+}
+function hideBubble() { bubble.classList.remove('show'); }
+
+function setStatus(text, isError) {
+  statusEl.textContent = text || '';
+  statusEl.className = isError ? 'err' : '';
+}
+
+// ---------------------------------------------------------------------- Audio
+let audioChain = Promise.resolve();
+function enqueueAudio(url, lineMeta) {
+  audioChain = audioChain.then(() => new Promise((resolve) => {
+    if (!url) {
+      if (lineMeta) {
+        showBubble(lineMeta.zh, lineMeta.ja, false, 7000);
+        setExpression(lineMeta.emotion, lineMeta.motion, lineMeta.gaze, 6000);
+      }
+      return resolve();
+    }
+    const a = new Audio(url);
+    a.crossOrigin = 'anonymous';
+    let srcNode = null;
+    if (ensureAudioAnalyser()) {
+      try {
+        srcNode = audioCtx.createMediaElementSource(a);
+        srcNode.connect(analyser);
+      } catch (e) { srcNode = null; }
+    }
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      animState.speaking = false;
+      animState.smoothRms = 0;
+      if (srcNode) { try { srcNode.disconnect(); } catch (e) {} }
+      resolve();
+    };
+    a.onplay = () => {
+      if (lineMeta) {
+        showBubble(lineMeta.zh, lineMeta.ja, false, 0);
+        setExpression(lineMeta.emotion, lineMeta.motion, lineMeta.gaze, 0);
+      }
+      setStatus('');
+      animState.speaking = true;
+      if (!srcNode) animState.syntheticSpeakUntil = performance.now() / 1000 + 30;
+    };
+    a.onended = done;
+    a.onerror = () => { if (lineMeta) showBubble(lineMeta.zh, lineMeta.ja, false, 7000); done(); };
+    a.play().catch(() => { if (lineMeta) showBubble(lineMeta.zh, lineMeta.ja, false, 7000); done(); });
+  }));
+  return audioChain;
+}
+
+// ----------------------------------------------------------------------- Chat
+let busy = false;
+let engineReady = false;
+
+function openChatPod() {
+  closeCtxMenu();
+  chatPod.classList.add('open');
+  if (engineReady) setTimeout(() => textEl.focus(), 30);
+}
+function closeChatPod() {
+  chatPod.classList.remove('open');
+  textEl.blur();
+}
+function toggleChatPod() {
+  if (chatPod.classList.contains('open')) closeChatPod();
+  else openChatPod();
+}
+
+async function send() {
+  const text = textEl.value.trim();
+  if (!text || busy || !engineReady) return;
+  textEl.value = '';
+  // Tuck away the input capsule immediately so ONLY Yuuka + her bubble stay on screen!
+  closeChatPod();
+  busy = true;
+  sendBtn.disabled = true;
+  setStatus('优香思考中…');
+  setExpression('neutral', 'tilt', 'away', 10000);
+  hideBubble();
+
+  try {
+    const r = await fetch('/api/chat/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+    if (!r.ok) {
+      let detail = 'HTTP ' + r.status;
+      try { const j = await r.json(); detail = j.error || detail; } catch (e) {}
+      showBubble('出错了：' + detail, '', true, 7000);
+      setStatus('');
+      return;
+    }
+
+    const reader = r.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '', lines = [], errored = null, playedCount = 0;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const raw = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (!raw) continue;
+        let ev;
+        try { ev = JSON.parse(raw); } catch (e) { continue; }
+
+        if (ev.type === 'lines') {
+          lines = ev.lines || [];
+          if (lines.length) setStatus('优香准备开口…');
+        } else if (ev.type === 'audio') {
+          const ln = lines[(ev.index || 1) - 1];
+          playedCount += 1;
+          await enqueueAudio(ev.url, ln);
+        } else if (ev.type === 'error') {
+          errored = ev.error;
+        }
+      }
+    }
+
+    setStatus('');
+    if (errored) {
+      showBubble('出错了：' + errored, '', true, 7000);
+      return;
+    }
+    if (!lines.length) {
+      showBubble('（她没有回答）', '', true, 5000);
+      return;
+    }
+    const last = lines[lines.length - 1];
+    if (playedCount === 0) {
+      showBubble(last.zh, last.ja, false, 8000);
+      setExpression(last.emotion, last.motion, last.gaze, 4500);
+    } else {
+      showBubble(last.zh, last.ja, false, 7000);
+      setExpression(last.emotion, 'idle', last.gaze, 4500);
+    }
+  } catch (e) {
+    setStatus('');
+    showBubble('连接不上本地服务', '', true, 6000);
+  } finally {
+    busy = false;
+    sendBtn.disabled = false;
+  }
+}
+
+sendBtn.addEventListener('click', send);
+
+async function toggleVoiceInput() {
+  if (!engineReady || busy || !window.YuukaVoice) return;
+  if (!chatPod.classList.contains('open')) openChatPod();
+  if (!window.YuukaVoice.isRecording()) {
+    try {
+      await window.YuukaVoice.start();
+      micBtn.classList.add('rec');
+      textEl.placeholder = '正在聆听先生说话…（再按停止）';
+      setStatus('聆听中…');
+    } catch (err) {
+      setStatus('无法访问麦克风', true);
+      setTimeout(() => setStatus(''), 2400);
+    }
+  } else {
+    micBtn.classList.remove('rec');
+    textEl.placeholder = '对优香说点什么…';
+    setStatus('识别语音中…');
+    try {
+      const res = await window.YuukaVoice.stopAndTranscribe();
+      setStatus('');
+      if (res && res.ok && res.text) {
+        textEl.value = res.text;
+        send();
+      } else if (res && res.error) {
+        setStatus('识别失败：' + res.error, true);
+        setTimeout(() => setStatus(''), 2500);
+      } else {
+        setStatus('没听清，再说一次吧');
+        setTimeout(() => setStatus(''), 1800);
+      }
+    } catch (err) {
+      setStatus('识别失败', true);
+      setTimeout(() => setStatus(''), 2000);
+    }
+  }
+}
+micBtn.addEventListener('click', toggleVoiceInput);
+if (shell && shell.onToggleVoice) {
+  shell.onToggleVoice(() => toggleVoiceInput());
+}
+textEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+  else if (e.key === 'Escape') { e.preventDefault(); closeChatPod(); }
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && document.activeElement !== textEl && !chatPod.classList.contains('open')) {
+    e.preventDefault();
+    openChatPod();
+  } else if (e.key === 'Escape') {
+    closeChatPod();
+    closeCtxMenu();
+  }
+});
+
+window.__yuukaSend = (text) => { textEl.value = text; return send(); };
+window.__yuukaBubble = (zh, ja) => { showBubble(zh, ja, false, 0); };
+
+// ------------------------------ Unified Drag / Click / Poke / Context Menu
+function closeCtxMenu() { ctxMenu.classList.remove('open'); }
+
+function isOverCharacter(x, y) {
+  return charHitBox.valid && x >= charHitBox.left && x <= charHitBox.right &&
+         y >= charHitBox.top && y <= charHitBox.bottom;
+}
+
+// Custom smooth window drag on Yuuka + single-click to talk + double-click to poke!
+let dragActive = false, dragMoved = false, lastScreenX = 0, lastScreenY = 0;
+let clickTimer = null;
+
+canvas.addEventListener('mousedown', (e) => {
+  if (e.button !== 0) return;
+  closeCtxMenu();
+  if (!isOverCharacter(e.clientX, e.clientY)) {
+    closeChatPod();
+    return;
+  }
+  dragActive = true;
+  dragMoved = false;
+  lastScreenX = e.screenX;
+  lastScreenY = e.screenY;
+  document.body.classList.add('dragging');
+});
+
+// Bulletproof loop switcher: stops any pending fade-out so action weights can
+// NEVER drop to 0 (prevents A-Pose / T-Pose snap on rapid drag start/end!).
+function switchLoopAction(target, fadeSec = 0.16) {
+  if (!mixer || !target) return;
+  clearTimeout(oneShotTimer);
+  const prev = activeAction;
+  target.stopFading();
+  target.enabled = true;
+  target.paused = false;
+  target.setLoop(THREE.LoopRepeat, Infinity);
+  target.setEffectiveTimeScale(1);
+  if (prev && prev !== target) {
+    prev.stopFading();
+    prev.fadeOut(fadeSec);
+    target.reset().setEffectiveWeight(1).fadeIn(fadeSec).play();
+  } else {
+    target.setEffectiveWeight(1).play();
+  }
+  activeAction = target;
+}
+
+let dragVelX = 0;
+let smoothSway = 0;
+
+function startPickup() {
+  if (isPickedUp) return;
+  isPickedUp = true;
+  if (groundShadow) groundShadow.visible = false;
+  const pickup = animActions.get('Formation_Pickup');
+  if (pickup) switchLoopAction(pickup, 0.12);
+  if (shell && shell.dragStart) shell.dragStart();
+  if (!animState.speaking) {
+    animState.emotion = 'surprised';
+    applyMouth('Mouth_504');
+  }
+}
+
+function endPickup() {
+  if (shell && shell.dragEnd) shell.dragEnd();
+  if (!isPickedUp) return;
+  isPickedUp = false;
+  dragVelX = 0;
+  if (groundShadow) groundShadow.visible = true;
+  if (baseIdleAction) switchLoopAction(baseIdleAction, 0.20);
+  if (!animState.speaking) {
+    // Only set facial expression (do NOT trigger a competing Cafe_Reaction one-shot!)
+    animState.emotion = 'embarrassed';
+    applyMouth(restingMouthFor('embarrassed'));
+    clearTimeout(animState.resetTimer);
+    animState.resetTimer = setTimeout(() => {
+      if (!animState.speaking && !isPickedUp) {
+        animState.emotion = 'neutral';
+        applyMouth(restingMouthFor('neutral'));
+      }
+    }, 1800);
+  }
+}
+
+window.addEventListener('mousemove', (e) => {
+  if (dragActive) {
+    const dx = e.screenX - lastScreenX;
+    const dy = e.screenY - lastScreenY;
+    lastScreenX = e.screenX;
+    lastScreenY = e.screenY;
+    dragVelX = Math.max(-25, Math.min(25, dx));
+    if (!dragMoved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+      dragMoved = true;
+      startPickup();
+    }
+    return;
+  }
+
+  // Dynamic click-through on transparent desktop pixels
+  if (shell && shell.setIgnoreMouse) {
+    const x = e.clientX, y = e.clientY;
+    const keepInteractive =
+      chatPod.classList.contains('open') ||
+      ctxMenu.classList.contains('open') ||
+      isOverCharacter(x, y) ||
+      (bubble.classList.contains('show') && hitRect(bubble, x, y));
+    setIgnoreCached(!keepInteractive);
+  }
+});
+
+let _lastIgnore = null;
+function setIgnoreCached(ignore) {
+  if (_lastIgnore === ignore) return;
+  _lastIgnore = ignore;
+  if (shell && shell.setIgnoreMouse) shell.setIgnoreMouse(ignore);
+}
+
+function hitRect(el, x, y) {
+  if (!el) return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+
+window.addEventListener('mouseup', (e) => {
+  if (!dragActive) return;
+  dragActive = false;
+  document.body.classList.remove('dragging');
+  if (isPickedUp) endPickup();
+  if (!dragMoved && e.button === 0 && isOverCharacter(e.clientX, e.clientY)) {
+    // Distinguish single-click (open compact chat capsule) vs double-click (poke!)
+    if (clickTimer) {
+      clearTimeout(clickTimer);
+      clickTimer = null;
+      triggerPoke();
+    } else {
+      clickTimer = setTimeout(() => {
+        clickTimer = null;
+        toggleChatPod();
+      }, 210);
+    }
+  }
+});
+window.addEventListener('blur', () => {
+  if (dragActive) {
+    dragActive = false;
+    document.body.classList.remove('dragging');
+    if (isPickedUp) endPickup();
+  }
+});
+
+// Mouse wheel zoom on Yuuka (smoothly scales between 0.38 and 0.78, saved to localStorage)
+let _wheelTimer = null;
+window.addEventListener('wheel', (e) => {
+  if (!model || dragActive) return;
+  if (!isOverCharacter(e.clientX, e.clientY)) return;
+  e.preventDefault();
+  const step = e.deltaY < 0 ? 0.04 : -0.04;
+  userFracH = Math.max(0.38, Math.min(0.78, +(userFracH + step).toFixed(2)));
+  try { localStorage.setItem('yuuka_scale', String(userFracH)); } catch (err) {}
+  clearTimeout(_wheelTimer);
+  _wheelTimer = setTimeout(() => {
+    if (groundShadow) groundShadow.visible = false;
+    const m = fitCamera(userFracH, 0.55, 2);
+    if (groundShadow) groundShadow.visible = !isPickedUp;
+    window.__yuukaDebug.fit = m;
+    updateBubbleAnchor(m);
+    if (bubble.classList.contains('show')) placeBubble();
+  }, 30);
+}, { passive: false });
+
+const POKE_LINES = [
+  ['老师？别突然戳我呀……工作做完了吗？', '先生？急につつかないでください……お仕事は終わりましたか？', 'embarrassed', 'startle'],
+  ['真是的，有什么事直接跟我说就好啦。', 'もう、用があるならちゃんと言ってください。', 'annoyed', 'tilt'],
+  ['嗯？我在听哦，老师。', 'ん？ちゃんと聞いていますよ、先生。', 'happy', 'nod'],
+  ['……再戳的话，今天的零食预算要扣掉了哦。', '……これ以上つついたら、今日のおやつ予算を減らしますよ？', 'stern', 'shake_head'],
+];
+function triggerPoke() {
+  if (busy || animState.speaking) return;
+  const pick = POKE_LINES[Math.floor(Math.random() * POKE_LINES.length)];
+  showBubble(pick[0], pick[1], false, 3800);
+  setExpression(pick[2], pick[3], 'at_user', 3800);
+}
+
+// Right-click on Yuuka opens sleek floating Millennium context menu
+window.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (!isOverCharacter(e.clientX, e.clientY) && !ctxMenu.classList.contains('open')) return;
+  const mw = 148, mh = 165;
+  const x = Math.min(window.innerWidth - mw - 6, Math.max(6, e.clientX));
+  const y = Math.min(window.innerHeight - mh - 6, Math.max(6, e.clientY));
+  ctxMenu.style.left = x + 'px';
+  ctxMenu.style.top = y + 'px';
+  ctxMenu.classList.add('open');
+  setIgnoreCached(false);
+});
+
+document.getElementById('m-talk').onclick = () => { closeCtxMenu(); openChatPod(); };
+document.getElementById('m-outfit').onclick = async () => {
+  closeCtxMenu();
+  const next = OUTFIT_ORDER[(OUTFIT_ORDER.indexOf(currentOutfit) + 1) % OUTFIT_ORDER.length];
+  if (shell && shell.petSetOutfit) shell.petSetOutfit(next);
+  else {
+    await fetch('/api/outfit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ outfit: next }) });
+    loadOutfit(next);
+  }
+};
+document.getElementById('m-console').onclick = () => {
+  closeCtxMenu();
+  if (shell && shell.openConsole) shell.openConsole();
+  else window.open('/console', '_blank');
+};
+document.getElementById('m-hide').onclick = () => {
+  closeCtxMenu();
+  if (shell && shell.hideToTray) shell.hideToTray();
+};
+document.getElementById('m-quit').onclick = () => {
+  closeCtxMenu();
+  if (shell && shell.quit) shell.quit();
+};
+
+if (shell) {
+  if (shell.onSetOutfit) {
+    shell.onSetOutfit((outfit) => {
+      if (outfit && outfit !== currentOutfit) loadOutfit(outfit);
+    });
+  }
+  if (shell.onCursor) {
+    shell.onCursor((pos) => {
+      if (!pos) return;
+      cursorLook.x = pos.x || 0;
+      cursorLook.y = pos.y || 0;
+      cursorLook.inside = !!pos.inside;
+    });
+  }
+  if (shell.onFocusChat) {
+    shell.onFocusChat(() => openChatPod());
+  }
+}
+
+// ---------------------------------------------------------- Proactive Polling
+setInterval(async () => {
+  if (!engineReady || busy || animState.speaking) return;
+  try {
+    const r = await fetch('/api/proactive/poll');
+    if (!r.ok) return;
+    const data = await r.json();
+    const item = data && data.item;
+    if (!item || !item.lines || !item.lines.length) return;
+    busy = true;
+    try {
+      for (const ln of item.lines) {
+        await enqueueAudio(ln.audio || null, ln);
+      }
+      const last = item.lines[item.lines.length - 1];
+      setExpression(last.emotion, 'idle', last.gaze, 4500);
+    } finally {
+      busy = false;
+    }
+  } catch (e) {}
+}, 5000);
+
+// ------------------------------------------------------------------- Startup
+(async function start() {
+  for (let i = 0; i < 600; i++) {
+    try {
+      const r = await fetch('/api/health');
+      const h = await r.json();
+      if (h.outfit && h.outfit !== currentOutfit) loadOutfit(h.outfit);
+      if (h.ready) {
+        if (!engineReady) {
+          engineReady = true;
+          textEl.disabled = false;
+          micBtn.disabled = false;
+          sendBtn.disabled = false;
+        }
+        if (h.tts_loading) {
+          setStatus('语音热身中…');
+        } else if (!busy) {
+          setStatus('');
+        }
+      } else if (h.error) {
+        engineReady = false;
+        textEl.disabled = true;
+        sendBtn.disabled = true;
+        setStatus('启动失败：' + h.error, true);
+      } else {
+        setStatus('正在唤醒优香…');
+      }
+    } catch (e) {
+      setStatus('等待服务…');
+    }
+    await new Promise((r) => setTimeout(r, engineReady ? 2500 : 500));
+  }
+})();
+</script>
+</body>
+</html>

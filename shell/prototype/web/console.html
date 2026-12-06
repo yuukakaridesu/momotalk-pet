@@ -1,0 +1,1860 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>MomoTalk — 早濑优香控制中心</title>
+<link rel="icon" type="image/png" href="/app/favicon.png">
+<style>
+  :root {
+    --momo-pink: #FB869B;
+    --momo-pink-dark: #EC6D86;
+    --momo-rail: #4C5B6E;
+    --momo-rail-active: #62748A;
+    --momo-rail-icon: #A4B4C6;
+    --momo-list-bg: #F4F7FA;
+    --momo-list-sel: #DCE6F2;
+    --momo-list-hover: #EAF0F7;
+    --momo-canvas: #FFFFFF;
+    --momo-chat-bg: #F8FAFC;
+    --momo-sec-hd: #E2F1FD;
+    --momo-sec-hd-text: #2E5B88;
+    --momo-border: #DDE5EE;
+    --momo-border-soft: #E8EEF5;
+    --momo-bubble-y: #4C5B70;
+    --momo-bubble-u: #4A8FE7;
+    --momo-text: #2C3644;
+    --momo-muted: #768598;
+    --momo-ok: #16A34A;
+    --momo-warn: #D97706;
+    --momo-err: #E11D48;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%; overflow: hidden;
+    background: var(--momo-canvas);
+    color: var(--momo-text);
+    font-family: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  .selectable { user-select: text; }
+
+  .app { display: flex; flex-direction: column; height: 100vh; }
+
+  /* ===== MomoTalk Top Header Bar (#FB869B) ===== */
+  .topbar {
+    height: 48px; flex-shrink: 0;
+    background: var(--momo-pink);
+    color: #fff;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 8px 0 16px;
+    -webkit-app-region: drag;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+    z-index: 20;
+  }
+  .tb-left { display: flex; align-items: center; gap: 10px; }
+  .momo-logo { display: flex; align-items: center; gap: 8px; }
+  .momo-wordmark {
+    font-size: 20px; font-weight: 800; letter-spacing: 0.3px;
+    color: #fff; line-height: 1;
+  }
+  .momo-help {
+    width: 20px; height: 20px; border-radius: 5px;
+    background: #fff; color: var(--momo-pink);
+    border: none; font-size: 13px; font-weight: 800;
+    display: grid; place-items: center; cursor: pointer;
+    -webkit-app-region: no-drag;
+    transition: transform .12s, background .15s;
+  }
+  .momo-help:hover { transform: scale(1.06); background: #fff5f7; }
+
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 600;
+    background: rgba(255, 255, 255, 0.22);
+    color: #fff;
+    margin-left: 6px;
+  }
+  .status-pill .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #86EFAC; box-shadow: 0 0 6px #86EFAC;
+  }
+  .status-pill.wait .dot { background: #FDE047; box-shadow: 0 0 6px #FDE047; }
+  .status-pill.err .dot { background: #FFE4E6; box-shadow: 0 0 6px #fff; }
+  .status-pill.err { background: rgba(190, 18, 60, 0.45); }
+
+  .tb-right {
+    display: flex; align-items: center; gap: 2px;
+    -webkit-app-region: no-drag;
+  }
+  .tb-icon-btn {
+    width: 34px; height: 32px; border: none; border-radius: 6px;
+    background: transparent; color: #fff;
+    display: grid; place-items: center; cursor: pointer;
+    font-size: 14px; transition: background .15s;
+  }
+  .tb-icon-btn:hover { background: rgba(255, 255, 255, 0.2); }
+  .tb-icon-btn.close:hover { background: #E11D48; }
+
+  /* ===== Shell Body: Left Rail + Content ===== */
+  .shell { flex: 1; min-height: 0; display: flex; }
+
+  /* Left Vertical Icon Rail (#4C5B6E) */
+  .rail {
+    width: 62px; flex-shrink: 0;
+    background: var(--momo-rail);
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding-bottom: 10px;
+  }
+  .rail-top, .rail-bot { display: flex; flex-direction: column; align-items: center; }
+  .rail-btn {
+    position: relative;
+    width: 62px; height: 56px;
+    border: none; background: transparent;
+    color: var(--momo-rail-icon);
+    display: grid; place-items: center;
+    cursor: pointer; transition: background .15s, color .15s;
+  }
+  .rail-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+  .rail-btn.active {
+    background: var(--momo-rail-active);
+    color: #fff;
+  }
+  .rail-btn.active::before {
+    content: ""; position: absolute; left: 0; top: 10px; bottom: 10px;
+    width: 3.5px; border-radius: 0 3px 3px 0;
+    background: #fff;
+  }
+  .rail-bot .rail-btn { height: 44px; }
+  .rail-btn svg { width: 23px; height: 23px; }
+  .rail-bot .rail-btn svg { width: 20px; height: 20px; }
+
+  /* ===== Main Pages ===== */
+  .content { flex: 1; min-width: 0; display: flex; position: relative; background: var(--momo-canvas); }
+  .page { display: none; flex: 1; min-width: 0; min-height: 0; }
+  .page.active { display: flex; }
+
+  /* Split-pane layout (Tab 1 Students & Tab 2 Chat) */
+  .split-left {
+    width: 336px; flex-shrink: 0;
+    background: var(--momo-list-bg);
+    border-right: 1px solid var(--momo-border);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .split-right {
+    flex: 1; min-width: 0; min-height: 0;
+    background: var(--momo-canvas);
+    display: flex; flex-direction: column;
+  }
+
+  /* Search bar inside left pane */
+  .list-toolbar {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--momo-border-soft);
+    display: flex; align-items: center; gap: 8px;
+    background: var(--momo-list-bg);
+  }
+  .momo-search {
+    flex: 1; min-width: 0;
+    display: flex; align-items: center; gap: 7px;
+    background: #fff; border: 1px solid var(--momo-border);
+    border-radius: 18px; padding: 6px 12px;
+  }
+  .momo-search input {
+    border: none; outline: none; background: transparent;
+    width: 100%; font-size: 12.5px; color: var(--momo-text);
+    font-family: inherit;
+  }
+  .momo-search input::placeholder { color: #9AA8B8; }
+  .toolbar-chip {
+    background: #fff; border: 1px solid var(--momo-border);
+    border-radius: 6px; padding: 6px 10px;
+    font-size: 12px; font-weight: 600; color: var(--momo-text);
+    white-space: nowrap;
+  }
+
+  /* Student list items (MomoTalk authentic) */
+  .student-list { flex: 1; overflow-y: auto; }
+  .stu-row {
+    display: flex; align-items: center; gap: 13px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--momo-border-soft);
+    cursor: pointer; transition: background .12s;
+  }
+  .stu-row:hover { background: var(--momo-list-hover); }
+  .stu-row.selected { background: var(--momo-list-sel); }
+  .stu-av-wrap { position: relative; width: 52px; height: 52px; flex-shrink: 0; }
+  .stu-av {
+    width: 52px; height: 52px; border-radius: 50%;
+    object-fit: cover; background: #E2E8F0;
+    border: 2px solid #fff;
+    box-shadow: 0 2px 6px rgba(44, 54, 68, 0.12);
+  }
+  .stu-active-dot {
+    position: absolute; right: 0; bottom: 0;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #22C55E; border: 2px solid #fff;
+    display: none;
+  }
+  .stu-row.wearing .stu-active-dot { display: block; }
+  .stu-info { flex: 1; min-width: 0; }
+  .stu-name-line { display: flex; align-items: center; gap: 6px; }
+  .stu-name { font-size: 14.5px; font-weight: 700; color: #243040; }
+  .stu-wearing-tag {
+    font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+    background: #DBEAFE; color: #1D4ED8;
+    display: none;
+  }
+  .stu-row.wearing .stu-wearing-tag { display: inline-block; }
+  .stu-quote {
+    margin-top: 3px; font-size: 12px; color: var(--momo-muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .millennium-emblem {
+    width: 30px; height: 22px; flex-shrink: 0; opacity: 0.85;
+  }
+
+  /* Left pane bottom quick-summary footer */
+  .list-footer {
+    padding: 12px 14px;
+    border-top: 1px solid var(--momo-border);
+    background: #EDF2F7;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .mini-stat {
+    background: #fff; border: 1px solid var(--momo-border);
+    border-radius: 8px; padding: 7px 10px;
+  }
+  .mini-stat .k { font-size: 10.5px; color: var(--momo-muted); }
+  .mini-stat .v { font-size: 13px; font-weight: 700; color: var(--momo-text); margin-top: 2px; }
+
+  /* Right pane: Student Profile (MomoTalk authentic) */
+  .profile-scroll {
+    flex: 1; overflow-y: auto;
+    padding: 26px 36px 30px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .profile-hero {
+    display: flex; flex-direction: column; align-items: center;
+    text-align: center; margin-bottom: 20px;
+  }
+  .hero-av-wrap { position: relative; width: 104px; height: 104px; margin-bottom: 12px; }
+  .hero-av {
+    width: 104px; height: 104px; border-radius: 50%;
+    object-fit: cover; border: 3px solid #fff;
+    box-shadow: 0 6px 18px rgba(44, 54, 68, 0.16);
+  }
+  .hero-play-btn {
+    position: absolute; right: 2px; bottom: 2px;
+    width: 30px; height: 30px; border-radius: 50%;
+    background: #4C5B6E; color: #fff; border: 2px solid #fff;
+    display: grid; place-items: center; cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+    transition: transform .12s, background .15s;
+  }
+  .hero-play-btn:hover { transform: scale(1.08); background: var(--momo-pink); }
+  .hero-name { font-size: 19px; font-weight: 800; color: #1E293B; }
+  .hero-quote { font-size: 13.5px; color: var(--momo-muted); margin-top: 4px; }
+  .hero-badges {
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+    gap: 8px; margin-top: 10px;
+  }
+  .bday-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 12px; border-radius: 999px;
+    background: #fff; border: 1px solid #D4DDE8;
+    font-size: 12px; font-weight: 600; color: #475569;
+  }
+  .school-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 12px; border-radius: 999px;
+    background: #EFF6FF; border: 1px solid #BFDBFE;
+    font-size: 12px; font-weight: 600; color: #1D4ED8;
+  }
+
+  /* MomoTalk Blue-Header Box (like "相关学生") */
+  .momo-box {
+    width: 100%; max-width: 540px;
+    border: 1px solid #D3E3F0;
+    border-radius: 8px;
+    background: #fff;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .momo-box-hd {
+    background: var(--momo-sec-hd);
+    color: var(--momo-sec-hd-text);
+    padding: 7px 14px;
+    font-size: 12.5px; font-weight: 700;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .momo-box-hd.center { justify-content: center; }
+  .momo-box-body { padding: 14px 16px; }
+
+  .related-row {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  .rel-stu {
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    cursor: pointer; padding: 6px 10px; border-radius: 10px;
+    border: 1.5px solid transparent; transition: background .15s, border-color .15s;
+  }
+  .rel-stu:hover { background: #F4F8FC; border-color: #CBDDF0; }
+  .rel-stu.active { background: #EFF6FF; border-color: #60A5FA; }
+  .rel-stu img {
+    width: 56px; height: 56px; border-radius: 50%; object-fit: cover;
+    border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  }
+  .rel-stu span { font-size: 11.5px; font-weight: 600; color: #334155; }
+
+  /* Controls & Buttons (MomoTalk Light Style) */
+  .btn {
+    border: 1px solid #CBD5E1; border-radius: 7px;
+    padding: 7px 14px; font-size: 12.5px; font-weight: 600;
+    font-family: inherit; cursor: pointer;
+    background: #fff; color: var(--momo-text);
+    transition: background .15s, border-color .15s, transform .08s;
+  }
+  .btn:hover { background: #F1F5F9; border-color: #94A3B8; }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn.pink {
+    background: var(--momo-pink); border-color: var(--momo-pink); color: #fff;
+  }
+  .btn.pink:hover { background: var(--momo-pink-dark); border-color: var(--momo-pink-dark); }
+  .btn.blue {
+    background: var(--momo-bubble-u); border-color: var(--momo-bubble-u); color: #fff;
+  }
+  .btn.blue:hover { background: #3B7FD8; border-color: #3B7FD8; }
+  .btn.danger {
+    background: #FFF1F2; border-color: #FECDD3; color: #BE123C;
+  }
+  .btn.danger:hover { background: #FFE4E6; border-color: #FDA4AF; }
+  .btn.sm { padding: 4px 10px; font-size: 11.5px; }
+
+  /* MomoTalk Toggle Switch */
+  .switch-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 0;
+  }
+  .switch-row + .switch-row { border-top: 1px solid var(--momo-border-soft); }
+  .switch-info .t { font-size: 13px; font-weight: 700; color: var(--momo-text); }
+  .switch-info .d { font-size: 11.5px; color: var(--momo-muted); margin-top: 2px; }
+  .momo-switch {
+    position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0;
+    cursor: pointer;
+  }
+  .momo-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .momo-switch .track {
+    position: absolute; inset: 0; border-radius: 999px;
+    background: #CBD5E1; transition: background .2s;
+  }
+  .momo-switch .thumb {
+    position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+    border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+    transition: transform .2s;
+  }
+  .momo-switch input:checked + .track { background: var(--momo-pink); }
+  .momo-switch input:checked + .track .thumb { transform: translateX(20px); }
+
+  /* Mood Bar */
+  .mood-bar {
+    height: 9px; border-radius: 999px; background: #E2E8F0; overflow: hidden; margin: 8px 0;
+  }
+  .mood-fill {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #60A5FA, #FB869B);
+    transition: width .35s ease;
+  }
+
+  /* ===== Tab 2: Authentic MomoTalk Chat ===== */
+  .chat-hd {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--momo-border);
+    background: #fff;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .chat-hd-title { display: flex; align-items: center; gap: 10px; }
+  .chat-hd-title img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+  .chat-hd-title strong { font-size: 15px; color: #1E293B; }
+  .chat-feed {
+    flex: 1; overflow-y: auto;
+    padding: 18px 22px;
+    background: var(--momo-chat-bg);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .msg-u { display: flex; justify-content: flex-end; }
+  .msg-u .bbl {
+    max-width: 72%;
+    background: var(--momo-bubble-u); color: #fff;
+    border-radius: 12px 3px 12px 12px;
+    padding: 9px 14px; font-size: 13.5px; line-height: 1.5;
+    box-shadow: 0 1px 3px rgba(74, 143, 231, 0.2);
+    word-break: break-word;
+  }
+  .msg-y { display: flex; align-items: flex-start; gap: 10px; }
+  .msg-y img {
+    width: 40px; height: 40px; border-radius: 50%; object-fit: cover;
+    flex-shrink: 0; border: 1.5px solid #fff;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+  }
+  .msg-y-col { display: flex; flex-direction: column; align-items: flex-start; max-width: 75%; }
+  .msg-y-name { font-size: 11.5px; font-weight: 700; color: #475569; margin: 0 0 3px 2px; }
+  .msg-y .bbl {
+    background: var(--momo-bubble-y); color: #fff;
+    border-radius: 3px 12px 12px 12px;
+    padding: 9px 14px; font-size: 13.5px; line-height: 1.55;
+    box-shadow: 0 1px 3px rgba(44, 54, 68, 0.14);
+    word-break: break-word;
+  }
+  .msg-y .ja { font-size: 11.5px; color: #CBD5E1; margin-top: 4px; }
+  .msg-y .tags { font-size: 10.5px; color: #94A3B8; margin-top: 4px; }
+
+  .chat-compose {
+    padding: 12px 18px;
+    border-top: 1px solid var(--momo-border);
+    background: #fff;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .chat-compose input {
+    flex: 1; height: 38px;
+    border: 1.5px solid #CBD5E1; border-radius: 19px;
+    padding: 0 16px; font-size: 13px; color: var(--momo-text);
+    outline: none; font-family: inherit;
+    transition: border-color .15s;
+  }
+  .chat-compose input:focus { border-color: var(--momo-pink); }
+
+  /* ===== Standard Full-Width Pages (Memory / Companion / Engine) ===== */
+  .full-scroll {
+    flex: 1; overflow-y: auto;
+    padding: 22px 28px 32px;
+    background: var(--momo-list-bg);
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .full-scroll > *, .profile-scroll > * { flex-shrink: 0; }
+  .page-hd {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    flex-wrap: wrap;
+  }
+  .page-hd h1 { font-size: 18px; font-weight: 800; color: #1E293B; }
+  .page-hd p { font-size: 12px; color: var(--momo-muted); margin-top: 2px; }
+
+  .card {
+    background: #fff; border: 1px solid var(--momo-border);
+    border-radius: 10px; overflow: hidden;
+    box-shadow: 0 1px 3px rgba(44, 54, 68, 0.04);
+  }
+  .card-hd {
+    background: var(--momo-sec-hd); color: var(--momo-sec-hd-text);
+    padding: 9px 16px; font-size: 13px; font-weight: 700;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .card-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+
+  .inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+  input[type=text], input[type=number], select {
+    background: #fff; color: var(--momo-text);
+    border: 1px solid #CBD5E1; border-radius: 7px;
+    padding: 7px 10px; font-size: 12.5px; font-family: inherit;
+    outline: none;
+  }
+  input:focus, select:focus { border-color: var(--momo-bubble-u); }
+  .momo-search input[type=text] {
+    border: none; border-radius: 0; padding: 0; background: transparent;
+  }
+  .chat-sys-divider {
+    align-self: center;
+    font-size: 11px; font-weight: 600; color: #768598;
+    background: #E8EEF5; padding: 3px 12px; border-radius: 999px;
+    margin: 4px 0;
+  }
+
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill {
+    font-size: 11.5px; font-weight: 600;
+    padding: 3px 10px; border-radius: 999px;
+    background: #EFF6FF; border: 1px solid #BFDBFE; color: #1D4ED8;
+  }
+  .pill.pending { background: #FEF3C7; border-color: #FDE68A; color: #B45309; }
+  .pill.pin { background: #FCE7F3; border-color: #FBCFE8; color: #BE185D; }
+  .pill.filter-btn {
+    cursor: pointer; background: #fff; border-color: #CBD5E1; color: #475569;
+  }
+  .pill.filter-btn.active {
+    background: var(--momo-pink); border-color: var(--momo-pink); color: #fff;
+  }
+
+  .mem-item {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    padding: 10px 12px; border-radius: 8px;
+    background: #F8FAFC; border: 1px solid var(--momo-border-soft);
+  }
+  .mem-meta {
+    display: flex; align-items: center; gap: 8px; margin-top: 6px;
+    font-size: 11px; color: var(--momo-muted);
+  }
+
+  .opt-card {
+    padding: 13px 14px; border-radius: 9px;
+    border: 1.5px solid var(--momo-border); background: #fff;
+    cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .opt-card:hover { background: #F8FAFC; border-color: #93C5FD; }
+  .opt-card.selected { background: #EFF6FF; border-color: var(--momo-bubble-u); }
+  .opt-card.disabled { opacity: 0.48; pointer-events: none; }
+  .opt-title { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 13px; }
+  .opt-desc { font-size: 11.5px; color: var(--momo-muted); margin-top: 4px; line-height: 1.45; }
+
+  .note { font-size: 12px; color: var(--momo-muted); line-height: 1.5; }
+  .empty { text-align: center; color: var(--momo-muted); padding: 28px 12px; font-size: 13px; }
+
+  /* Help Modal */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(30, 41, 59, 0.42);
+    display: none; place-items: center; z-index: 80;
+  }
+  .modal-bg.open { display: grid; }
+  .modal {
+    width: 440px; max-width: 90vw; background: #fff;
+    border-radius: 12px; overflow: hidden;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+  }
+  .modal-hd {
+    background: var(--momo-pink); color: #fff;
+    padding: 12px 16px; font-weight: 700; font-size: 14px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal-body { padding: 16px 18px; line-height: 1.7; font-size: 12.5px; color: #334155; }
+  .modal-body code {
+    background: #F1F5F9; padding: 1px 6px; border-radius: 4px;
+    font-family: Consolas, monospace; color: #0F172A;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 99;
+    background: #2C3644; color: #fff;
+    padding: 9px 16px; border-radius: 9px; font-size: 12.5px; font-weight: 600;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.25);
+    opacity: 0; transform: translateY(8px); pointer-events: none;
+    transition: opacity .2s, transform .2s;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  .mic-btn {
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 1.5px solid #CBD5E1; background: #fff; color: #475569;
+    display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .mic-btn:hover { background: #F1F5F9; border-color: #94A3B8; color: #1E293B; }
+  .mic-btn.rec {
+    background: var(--momo-pink); border-color: var(--momo-pink); color: #fff;
+    box-shadow: 0 0 12px rgba(251, 134, 155, 0.55);
+  }
+  .timer-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 14px; border-radius: 8px;
+    background: #F8FAFC; border: 1px solid var(--momo-border-soft);
+  }
+  .timer-clock {
+    font-family: Consolas, "Segoe UI", monospace;
+    font-size: 18px; font-weight: 800; color: #1D4ED8;
+    min-width: 68px; text-align: right;
+  }
+  .budget-bar {
+    height: 11px; border-radius: 999px; background: #E2E8F0; overflow: hidden;
+  }
+  .budget-fill {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #38BDF8, #4A8FE7);
+    transition: width .35s ease;
+  }
+  .budget-fill.over { background: linear-gradient(90deg, #FB869B, #E11D48); }
+</style>
+<script src="/app/voice.js"></script>
+</head>
+<body>
+<div class="app">
+
+  <!-- ===== MomoTalk Coral-Pink Header Bar ===== -->
+  <header class="topbar">
+    <div class="tb-left">
+      <div class="momo-logo">
+        <!-- MomoTalk Peach / Chat Bubble Icon -->
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <path d="M12 3.2C7.4 3.2 3.8 6.4 3.8 10.6c0 2.5 1.3 4.8 3.4 6.2-.2 1.4-.9 2.6-1.4 3.3-.2.3.1.7.4.6 1.8-.3 3.4-1.1 4.4-1.8.5.1 1 .1 1.4.1 4.6 0 8.2-3.2 8.2-7.4S16.6 3.2 12 3.2Z" fill="#fff"/>
+          <path d="M12 3.2c0-1 .8-1.9 1.9-2 .3 0 .5.3.4.6-.3.9-1.1 1.6-2.3 1.4Z" fill="#fff"/>
+          <circle cx="9.2" cy="10.8" r="1.2" fill="#FB869B"/>
+          <circle cx="12" cy="10.8" r="1.2" fill="#FB869B"/>
+          <circle cx="14.8" cy="10.8" r="1.2" fill="#FB869B"/>
+        </svg>
+        <span class="momo-wordmark">MomoTalk</span>
+      </div>
+      <button class="momo-help" title="桌宠操作指南" onclick="toggleHelp(true)">?</button>
+      <div id="status-pill" class="status-pill wait">
+        <span class="dot"></span>
+        <span id="status-txt">连接中…</span>
+      </div>
+    </div>
+
+    <div class="tb-right">
+      <button class="tb-icon-btn" title="大脑与系统设置" onclick="switchTab('engine')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+        </svg>
+      </button>
+      <button class="tb-icon-btn" id="tb-min" title="最小化">&#8212;</button>
+      <button class="tb-icon-btn" id="tb-max" title="最大化 / 还原">&#9633;</button>
+      <button class="tb-icon-btn close" id="tb-close" title="关闭 MomoTalk">&#10005;</button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <!-- ===== Left Steel-Slate Icon Rail (#4C5B6E) ===== -->
+    <nav class="rail">
+      <div class="rail-top">
+        <button class="rail-btn active" data-tab="students" title="学生与换装" onclick="switchTab('students')">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="12" cy="8" r="4.2"/>
+            <path d="M4.5 20c0-3.8 3.4-6.5 7.5-6.5s7.5 2.7 7.5 6.5v.8h-15V20Z"/>
+          </svg>
+        </button>
+        <button class="rail-btn" data-tab="chat" title="MomoTalk 对话" onclick="switchTab('chat')">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9A2.5 2.5 0 0 1 17.5 17H9.6l-4.2 3.4c-.5.4-1.4.1-1.4-.6V5.5Z"/>
+            <circle cx="8.8" cy="10" r="1.2" fill="#4C5B6E"/>
+            <circle cx="12" cy="10" r="1.2" fill="#4C5B6E"/>
+            <circle cx="15.2" cy="10" r="1.2" fill="#4C5B6E"/>
+          </svg>
+        </button>
+        <button class="rail-btn" data-tab="memory" title="长期记忆库（M4）" onclick="switchTab('memory')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            <line x1="9" y1="7" x2="16" y2="7"/>
+            <line x1="9" y1="11" x2="14" y2="11"/>
+          </svg>
+        </button>
+        <button class="rail-btn" data-tab="companion" title="心情与陪伴" onclick="switchTab('companion')">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 20.6l-1.3-1.2C5.4 14.7 2.2 11.8 2.2 8.2 2.2 5.4 4.4 3.2 7.2 3.2c1.6 0 3.2.8 4.2 2 1-1.2 2.6-2 4.2-2 2.8 0 5 2.2 5 5 0 3.6-3.2 6.5-8.5 11.2L12 20.6Z"/>
+          </svg>
+        </button>
+        <button class="rail-btn" data-tab="secretary" title="研讨会小秘书（番茄钟 & 记账）" onclick="switchTab('secretary')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="2" width="16" height="20" rx="2"/>
+            <line x1="8" y1="6" x2="16" y2="6"/>
+            <line x1="8" y1="11" x2="10" y2="11"/><line x1="14" y1="11" x2="16" y2="11"/>
+            <line x1="8" y1="15" x2="10" y2="15"/><line x1="14" y1="15" x2="16" y2="15"/>
+            <line x1="8" y1="19" x2="16" y2="19"/>
+          </svg>
+        </button>
+        <button class="rail-btn" data-tab="engine" title="大脑与语音引擎" onclick="switchTab('engine')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="4" width="16" height="16" rx="2"/>
+            <rect x="9" y="9" width="6" height="6"/>
+            <line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/>
+            <line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/>
+            <line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/>
+            <line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="rail-bot">
+        <button class="rail-btn" title="让优香主动说一句" onclick="triggerProactive()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+          </svg>
+        </button>
+        <button class="rail-btn" title="显示 / 隐藏桌面优香" onclick="togglePet()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2"/>
+            <line x1="8" y1="21" x2="16" y2="21"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+          </svg>
+        </button>
+        <button class="rail-btn" title="刷新状态" onclick="refresh();toast('状态已刷新')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"/>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ===== Main Content Area ===== -->
+    <main class="content">
+
+      <!-- TAB 1: MomoTalk Students & Outfits -->
+      <section class="page active" id="page-students">
+        <div class="split-left">
+          <div class="list-toolbar">
+            <div class="momo-search">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA8B8" stroke-width="2.2">
+                <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input id="stu-search" type="text" placeholder="搜索优香服装…" oninput="renderStudentList()">
+            </div>
+            <span class="toolbar-chip">千禧年</span>
+          </div>
+
+          <div id="student-list" class="student-list"></div>
+
+          <div class="list-footer">
+            <div class="mini-stat">
+              <div class="k">对话大脑</div>
+              <div class="v" id="ov-brain">DeepSeek</div>
+            </div>
+            <div class="mini-stat">
+              <div class="k">日语语音</div>
+              <div class="v" id="ov-tts">热身中</div>
+            </div>
+            <div class="mini-stat">
+              <div class="k">优香心情</div>
+              <div class="v" id="ov-mood">70 / 100</div>
+            </div>
+            <div class="mini-stat">
+              <div class="k">长期记忆</div>
+              <div class="v" id="ov-mem">0 条</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="split-right">
+          <div class="profile-scroll">
+            <div class="profile-hero">
+              <div class="hero-av-wrap">
+                <img id="hero-av" class="hero-av" src="/app/assets/avatar_original.png" alt="优香">
+                <button class="hero-play-btn" title="为桌面优香换上这套服装" onclick="applyPreviewOutfit()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+                </button>
+              </div>
+              <div id="hero-name" class="hero-name">优香</div>
+              <div id="hero-quote" class="hero-quote">如我所算</div>
+              <div class="hero-badges">
+                <span class="bday-pill">&#127874; 3月14日</span>
+                <span class="school-pill">千禧年科技学院 · 研讨会</span>
+                <button id="hero-wear-btn" class="btn pink sm" onclick="applyPreviewOutfit()">换上这套服装</button>
+              </div>
+            </div>
+
+            <div class="momo-box">
+              <div class="momo-box-hd center">相关学生（官方 3D 换装衣柜）</div>
+              <div class="momo-box-body">
+                <div id="related-row" class="related-row"></div>
+              </div>
+            </div>
+
+            <div class="momo-box">
+              <div class="momo-box-hd">
+                <span>优香状态与桌宠控制</span>
+                <span id="prof-mood-badge" style="font-weight:700;">心情 70 / 100</span>
+              </div>
+              <div class="momo-box-body">
+                <div class="mood-bar"><div id="prof-mood-fill" class="mood-fill" style="width:70%;"></div></div>
+                <div class="switch-row">
+                  <div class="switch-info">
+                    <div class="t">开机自动启动优香桌宠</div>
+                    <div class="d">登录 Windows 后自动在桌面唤出优香（写入当前用户启动项）</div>
+                  </div>
+                  <label class="momo-switch">
+                    <input id="feat-autostart" type="checkbox" onchange="toggleAutostart(this.checked)">
+                    <span class="track"><span class="thumb"></span></span>
+                  </label>
+                </div>
+                <div class="inline" style="margin-top:10px;">
+                  <button class="btn pink" onclick="triggerProactive()">让优香主动说一句</button>
+                  <button class="btn blue" onclick="switchTab('chat')">发 MomoTalk</button>
+                  <button class="btn" onclick="togglePet()">显示 / 隐藏桌宠</button>
+                  <button class="btn" onclick="resetPetPos()">重置位置</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Authentic MomoTalk Live Chat -->
+      <section class="page" id="page-chat">
+        <div class="split-left" style="width:290px;">
+          <div class="list-toolbar">
+            <div class="momo-search">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA8B8" stroke-width="2.2">
+                <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input id="hist-search" type="text" placeholder="搜索对话内容…" oninput="renderHistory()">
+            </div>
+          </div>
+
+          <div class="student-list">
+            <div class="stu-row selected wearing">
+              <div class="stu-av-wrap">
+                <img id="chat-list-av" class="stu-av" src="/app/assets/avatar_original.png" alt="优香">
+                <span class="stu-active-dot"></span>
+              </div>
+              <div class="stu-info">
+                <div class="stu-name-line">
+                  <span class="stu-name">优香</span>
+                  <span id="chat-turn-badge" class="stu-wearing-tag" style="display:inline-block;">0 条</span>
+                </div>
+                <div id="chat-last-preview" class="stu-quote">点击右侧开始和优香对话…</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="padding:12px 14px;border-top:1px solid var(--momo-border);display:flex;flex-direction:column;gap:8px;background:#EDF2F7;">
+            <button class="btn sm" onclick="clearHistory(false)">清当前对话上下文</button>
+            <button class="btn danger sm" onclick="clearHistory(true)">清空全部历史记录</button>
+          </div>
+        </div>
+
+        <div class="split-right">
+          <div class="chat-hd">
+            <div class="chat-hd-title">
+              <img id="chat-hd-av" src="/app/assets/avatar_original.png" alt="优香">
+              <div>
+                <strong>早濑优香</strong>
+                <span id="chat-hd-mood" class="note" style="margin-left:8px;">心情 70 · 平稳不错</span>
+              </div>
+            </div>
+            <span class="pill">SQLite 持久化</span>
+          </div>
+
+          <div id="history-feed" class="chat-feed selectable"></div>
+
+          <form class="chat-compose" onsubmit="sendMomoChat(event)">
+            <input id="momo-input" type="text" placeholder="给优香发一条 MomoTalk…（回车发送）" autocomplete="off">
+            <button id="momo-mic-btn" class="mic-btn" type="button" title="本地语音输入（SenseVoice-Small）" onclick="toggleMomoVoice()">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/>
+              </svg>
+            </button>
+            <button id="momo-send-btn" class="btn pink" type="submit">发送</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: Long-term Memory (M4) -->
+      <section class="page" id="page-memory">
+        <div class="full-scroll">
+          <div class="page-hd">
+            <div>
+              <h1>长期记忆库（SQLite 证据制）</h1>
+              <p>优香记住的关于先生的一切，支持手动编辑、置顶、确认与实时召回测试</p>
+            </div>
+            <span id="mem-count" class="pill">共 0 条</span>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><span>先生档案（永久注入）</span></div>
+            <div class="card-body">
+              <div id="profile-pills" class="pills"></div>
+              <div class="inline">
+                <input id="prof-k" type="text" placeholder="字段（如：称呼 / 作息 / 在忙的事）" style="width:220px;">
+                <input id="prof-v" type="text" placeholder="值（留空则删除该字段）" style="flex:1;min-width:180px;">
+                <button class="btn blue" onclick="saveProfile()">保存档案</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <span>记忆条目管理</span>
+              <div class="pills">
+                <span class="pill filter-btn active" onclick="setMemFilter('all', this)">全部</span>
+                <span class="pill filter-btn" onclick="setMemFilter('confirmed', this)">已确认</span>
+                <span class="pill filter-btn" onclick="setMemFilter('pending', this)">待观察</span>
+                <span class="pill filter-btn" onclick="setMemFilter('pinned', this)">★ 置顶</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="inline">
+                <select id="mem-kind">
+                  <option value="fact">事实</option>
+                  <option value="preference">偏好</option>
+                  <option value="event">事件</option>
+                  <option value="promise">约定</option>
+                </select>
+                <input id="mem-input" type="text" placeholder="手动添加记忆（例如：先生正在开发早濑优香桌宠）" style="flex:1;min-width:220px;">
+                <label class="inline" style="font-size:12px;"><input id="mem-pin" type="checkbox"> 置顶</label>
+                <button class="btn pink" onclick="addMemory()">添加记忆</button>
+              </div>
+              <div class="inline">
+                <input id="recall-q" type="text" placeholder="召回调试：输入一句先生说的话，查看优香会想起哪几条…" style="flex:1;min-width:220px;">
+                <button class="btn" onclick="testRecall()">测试召回</button>
+              </div>
+              <div id="recall-out" class="note" style="color:#1D4ED8;font-weight:600;"></div>
+              <div id="mem-list" style="display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Mood & Proactive Companion -->
+      <section class="page" id="page-companion">
+        <div class="full-scroll">
+          <div class="page-hd">
+            <div>
+              <h1>心情与主动陪伴</h1>
+              <p>半衰期自然情绪回稳 + 防打扰机会调度器 + 联网知识与本地窗口感知</p>
+            </div>
+            <button class="btn pink" onclick="triggerProactive()">立即触发优香主动搭话</button>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-hd">
+                <span>当前心情状态</span>
+                <button class="btn sm" onclick="resetMood()">重置到 70</button>
+              </div>
+              <div class="card-body">
+                <div class="row">
+                  <strong id="mood-val" style="font-size:26px;color:#1E293B;">70 / 100</strong>
+                  <span id="mood-label" class="pill">平稳不错</span>
+                </div>
+                <div class="mood-bar"><div id="mood-fill" class="mood-fill" style="width:70%;"></div></div>
+                <div id="mood-emos" class="pills"></div>
+                <div id="mood-reason" class="note">最近变化：无</div>
+                <div id="mood-hist" class="note"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-hd">
+                <span>主动搭话调度器</span>
+                <span id="pro-stat" style="font-size:11.5px;">今日 0 次</span>
+              </div>
+              <div class="card-body">
+                <div class="row">
+                  <label for="pro-enabled">启用主动搭话</label>
+                  <select id="pro-enabled">
+                    <option value="1">开启</option>
+                    <option value="0">关闭</option>
+                  </select>
+                </div>
+                <div class="row">
+                  <label for="pro-idle">空闲阈值（分钟）</label>
+                  <input id="pro-idle" type="number" min="5" max="360" style="width:100px;">
+                </div>
+                <div class="row">
+                  <label for="pro-max">每日上限（次）</label>
+                  <input id="pro-max" type="number" min="0" max="20" style="width:100px;">
+                </div>
+                <div class="row">
+                  <label>免打扰时段</label>
+                  <div class="inline">
+                    <input id="pro-qstart" type="text" style="width:72px;" placeholder="23:30">
+                    <span class="note">~</span>
+                    <input id="pro-qend" type="text" style="width:72px;" placeholder="08:30">
+                  </div>
+                </div>
+                <button class="btn blue" onclick="saveProactive()">保存配置</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <span>联网知识 &amp; 本地桌面活动感知</span>
+              <span id="sense-cur" class="pill">感知待机</span>
+            </div>
+            <div class="card-body">
+              <div class="switch-row">
+                <div class="switch-info">
+                  <div class="t">实时联网搜索（DeepSeek Search）</div>
+                  <div class="d">问新番、游戏资讯、实时新闻时自动联网查证，不再胡编</div>
+                </div>
+                <label class="momo-switch">
+                  <input id="feat-web" type="checkbox" onchange="saveFeatures()">
+                  <span class="track"><span class="thumb"></span></span>
+                </label>
+              </div>
+              <div class="switch-row">
+                <div class="switch-info">
+                  <div class="t">本地桌面窗口感知（纯本地，不上传截图）</div>
+                  <div class="d">仅读取当前前台窗口标题，知道先生在写代码、逛 Steam 或看番</div>
+                </div>
+                <label class="momo-switch">
+                  <input id="feat-sense" type="checkbox" onchange="saveFeatures()">
+                  <span class="track"><span class="thumb"></span></span>
+                </label>
+              </div>
+              <div id="sense-detail" class="note" style="padding-top:4px;">当前检测到的前台活动：暂无</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: Seminar Secretary (Pomodoro & Budget Ledger) -->
+      <section class="page" id="page-secretary">
+        <div class="full-scroll">
+          <div class="page-hd">
+            <div>
+              <h1>研讨会小秘书 · 番茄钟 &amp; 会计记账本</h1>
+              <p>到点由桌面优香亲自开口提醒；账本超支时优香会在聊天里自然叮嘱先生</p>
+            </div>
+            <span id="sec-month-badge" class="pill">本月账本</span>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <span>番茄钟 &amp; 定时提醒</span>
+              <div class="inline">
+                <button class="btn pink sm" onclick="quickTimer('番茄钟专注', 25, 'pomodoro')">🍅 25分钟番茄钟</button>
+                <button class="btn blue sm" onclick="quickTimer('短暂休息', 5, 'reminder')">☕ 5分钟休息</button>
+                <button class="btn sm" onclick="quickTimer('记得喝水活动肩膀', 30, 'reminder')">💧 30分钟喝水</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="inline">
+                <input id="tm-label" type="text" placeholder="提醒事项（例如：关火 / 开会 / 起来走动）" style="flex:1;min-width:200px;">
+                <input id="tm-mins" type="number" min="1" max="720" value="15" style="width:84px;">
+                <span class="note">分钟</span>
+                <button class="btn blue" onclick="addCustomTimer()">开始倒计时</button>
+              </div>
+              <div id="timer-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <span>千禧年会计记账本（月度开销）</span>
+              <div class="inline">
+                <span style="font-size:11.5px;">月预算 ¥</span>
+                <input id="bud-limit" type="number" min="0" step="100" style="width:92px;padding:3px 8px;font-size:12px;">
+                <button class="btn sm" onclick="saveBudget()">更新预算</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="row">
+                <div>
+                  <strong id="bud-spent" style="font-size:24px;color:#1E293B;">¥ 0.00</strong>
+                  <span id="bud-of" class="note" style="margin-left:8px;">/ 预算 ¥ 2000（0%）</span>
+                </div>
+                <span id="bud-remain" class="pill">剩余 ¥ 2000.00</span>
+              </div>
+              <div class="budget-bar"><div id="bud-fill" class="budget-fill" style="width:0%;"></div></div>
+              <div id="bud-cats" class="pills"></div>
+
+              <div class="inline" style="padding-top:4px;">
+                <input id="exp-amt" type="number" min="0.01" step="0.1" placeholder="金额（元）" style="width:110px;">
+                <select id="exp-cat">
+                  <option value="餐饮">餐饮</option>
+                  <option value="零食奶茶">零食奶茶</option>
+                  <option value="游戏氪金">游戏氪金</option>
+                  <option value="购物">购物</option>
+                  <option value="交通">交通</option>
+                  <option value="日常">日常</option>
+                </select>
+                <input id="exp-note" type="text" placeholder="备注（例如：老妈蹄花+凉面）" style="flex:1;min-width:160px;">
+                <button class="btn pink" onclick="addExpense()">记一笔</button>
+              </div>
+
+              <div id="exp-list" style="display:flex;flex-direction:column;gap:7px;max-height:260px;overflow-y:auto;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: Brain, Voice & System Settings -->
+      <section class="page" id="page-engine">
+        <div class="full-scroll">
+          <div class="page-hd">
+            <div>
+              <h1>大脑、语音与系统设置</h1>
+              <p>云端 DeepSeek 与本地 Qwen3 GGUF 双模热切换，搭配 GPT-SoVITS 优香原声</p>
+            </div>
+            <button class="btn pink" id="btn-apply" onclick="applyConfig()">应用并热切换引擎</button>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><span>选择对话大脑</span></div>
+            <div class="card-body">
+              <div id="brain-cards" class="grid-3"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <span>日语语音合成（GPT-SoVITS v2）</span>
+              <select id="sel-tts" style="padding:4px 8px;font-size:12px;">
+                <option value="1">开启优香原声</option>
+                <option value="0">关闭语音（极速纯文字）</option>
+              </select>
+            </div>
+            <div class="card-body">
+              <div id="weight-cards" class="grid-3"></div>
+              <div class="note" id="eng-diag">加载耗时：- ｜ 最近错误：无</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><span>Windows 系统设置</span></div>
+            <div class="card-body">
+              <div class="switch-row">
+                <div class="switch-info">
+                  <div class="t">开机自动启动优香桌宠</div>
+                  <div class="d">开机登录后自动启动 YuukaPet.exe（可在系统托盘随时关闭）</div>
+                </div>
+                <label class="momo-switch">
+                  <input id="feat-autostart-2" type="checkbox" onchange="toggleAutostart(this.checked)">
+                  <span class="track"><span class="thumb"></span></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- Help Modal -->
+<div id="help-modal" class="modal-bg" onclick="if(event.target===this)toggleHelp(false)">
+  <div class="modal">
+    <div class="modal-hd">
+      <span>早濑优香桌宠 · 操作指南</span>
+      <button class="tb-icon-btn" style="width:26px;height:26px;" onclick="toggleHelp(false)">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      • <b>单击优香</b>：弹出紧凑对话胶囊，直接打字聊天。<br>
+      • <b>按住拖动优香</b>：触发官方编队拎起动画（<code>Formation_Pickup</code>），自由移动位置。<br>
+      • <b>双击优香</b>：戳一戳互动，优香会害羞/生气并给出反馈。<br>
+      • <b>滚轮缩放</b>：鼠标悬停在优香身上滚动，无级调整大小。<br>
+      • <b>全局快捷键 <code>Alt + Y</code></b>：任何界面下随时呼出优香文字对话框；<b><code>Alt + V</code></b>：随时开始 / 结束本地语音输入（SenseVoice-Small）。<br>
+      • <b>右键优香 / 系统托盘</b>：快捷换装、打开 MomoTalk、设置开机自启或隐藏到托盘。
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const shell = window.yuukaShell || null;
+
+const OUTFITS = [
+  {
+    key: 'original',
+    name: '优香',
+    short: '原皮',
+    quote: '如我所算',
+    desc: '经典黑西装马甲 + 天蓝领带 + 千禧年外披，研讨会会计标配。',
+    avatar: '/app/assets/avatar_original.png',
+  },
+  {
+    key: 'sportswear',
+    name: '优香（体育服）',
+    short: '体操服',
+    quote: '晄轮大祭现正举办中!',
+    desc: '晄轮大祭蓝白千禧年运动服 + 侧马尾，活力满满。',
+    avatar: '/app/assets/avatar_sportswear.png',
+  },
+  {
+    key: 'pajama',
+    name: '优香（睡衣）',
+    short: '睡衣',
+    quote: '唔……睡不着……',
+    desc: '浅蓝条纹居家睡衣与发带，适合夜晚熬夜陪伴模式。',
+    avatar: '/app/assets/avatar_pajama.png',
+  },
+];
+
+const MILLENNIUM_SVG = `<svg class="millennium-emblem" viewBox="0 0 40 28" fill="#2B3440">
+  <polygon points="3,4 18,4 16,9 11,9 6,24 1,24 6,9 1.5,9"/>
+  <polygon points="19,4 37,4 35,9 29,9 24,24 19,24 24,9 17.5,9"/>
+  <polygon points="29,12 34,12 30,24 25,24"/>
+</svg>`;
+
+let latestState = null;
+let previewOutfit = null;
+let memFilter = 'all';
+let proLoaded = false;
+let pickedModel = '';
+let pickedWeights = '';
+let sendingChat = false;
+
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function esc(str) {
+  return String(str || '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function toggleHelp(open) {
+  $('help-modal').classList.toggle('open', !!open);
+}
+
+function getOutfitMeta(key) {
+  return OUTFITS.find((o) => o.key === key) || OUTFITS[0];
+}
+
+// Wire native titlebar buttons
+if (shell && shell.winClose) {
+  $('tb-min').onclick = () => shell.winMinimize();
+  $('tb-max').onclick = () => shell.winToggleMax();
+  $('tb-close').onclick = () => shell.winClose();
+} else {
+  $('tb-min').style.display = 'none';
+  $('tb-max').style.display = 'none';
+  $('tb-close').style.display = 'none';
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.rail-top .rail-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+  });
+  document.querySelectorAll('.page').forEach((p) => {
+    p.classList.toggle('active', p.id === 'page-' + tab);
+  });
+  if (tab === 'chat') {
+    const feed = $('history-feed');
+    setTimeout(() => { feed.scrollTop = feed.scrollHeight; }, 20);
+  }
+}
+
+async function post(url, body) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+  });
+  return r.json();
+}
+
+function selectStudent(key) {
+  previewOutfit = key;
+  renderStudentList();
+  renderStudentProfile();
+}
+
+function renderStudentList() {
+  const q = ($('stu-search').value || '').trim().toLowerCase();
+  const activeOutfit = (latestState && latestState.outfit) || 'original';
+  if (!previewOutfit) previewOutfit = activeOutfit;
+
+  const filtered = OUTFITS.filter((o) => {
+    if (!q) return true;
+    return (o.name + ' ' + o.short + ' ' + o.quote + ' ' + o.key).toLowerCase().includes(q);
+  });
+
+  if (!filtered.length) {
+    $('student-list').innerHTML = '<div class="empty">没有匹配的服装</div>';
+    return;
+  }
+
+  $('student-list').innerHTML = filtered.map((o) => {
+    const isSel = previewOutfit === o.key;
+    const isWear = activeOutfit === o.key;
+    return `<div class="stu-row ${isSel ? 'selected' : ''} ${isWear ? 'wearing' : ''}" onclick="selectStudent('${o.key}')">
+      <div class="stu-av-wrap">
+        <img class="stu-av" src="${o.avatar}" alt="${esc(o.name)}">
+        <span class="stu-active-dot" title="当前桌面穿戴中"></span>
+      </div>
+      <div class="stu-info">
+        <div class="stu-name-line">
+          <span class="stu-name">${esc(o.name)}</span>
+          <span class="stu-wearing-tag">穿戴中</span>
+        </div>
+        <div class="stu-quote">${esc(o.quote)}</div>
+      </div>
+      ${MILLENNIUM_SVG}
+    </div>`;
+  }).join('');
+}
+
+function renderStudentProfile() {
+  const activeOutfit = (latestState && latestState.outfit) || 'original';
+  const o = getOutfitMeta(previewOutfit || activeOutfit);
+  const isWear = o.key === activeOutfit;
+
+  $('hero-av').src = o.avatar;
+  $('hero-name').textContent = o.name;
+  $('hero-quote').textContent = o.quote;
+
+  const wearBtn = $('hero-wear-btn');
+  if (isWear) {
+    wearBtn.textContent = '✓ 当前桌面穿戴中';
+    wearBtn.className = 'btn sm';
+  } else {
+    wearBtn.textContent = '换上这套服装';
+    wearBtn.className = 'btn pink sm';
+  }
+
+  $('related-row').innerHTML = OUTFITS.map((item) => {
+    const act = item.key === activeOutfit ? 'active' : '';
+    return `<div class="rel-stu ${act}" onclick="switchOutfit('${item.key}')">
+      <img src="${item.avatar}" alt="${esc(item.name)}">
+      <span>${esc(item.short)}${item.key === activeOutfit ? ' · 穿戴中' : ''}</span>
+    </div>`;
+  }).join('');
+}
+
+async function applyPreviewOutfit() {
+  const target = previewOutfit || ((latestState && latestState.outfit) || 'original');
+  await switchOutfit(target);
+}
+
+async function refresh() {
+  try {
+    const r = await fetch('/api/state');
+    const s = await r.json();
+    latestState = s;
+
+    // Status pill
+    const pill = $('status-pill');
+    const txt = $('status-txt');
+    if (s.error) { pill.className = 'status-pill err'; txt.textContent = '启动异常'; }
+    else if (s.ready) {
+      pill.className = 'status-pill';
+      txt.textContent = s.busy ? '对话中' : (s.tts_loading ? '已就绪 · 语音热身中' : '运行正常');
+    } else {
+      pill.className = 'status-pill wait'; txt.textContent = '加载中…';
+    }
+
+    // Mini stats
+    $('ov-brain').textContent = s.model === 'deepseek' ? 'DeepSeek' : ('Qwen3-' + String(s.model || '').toUpperCase());
+    $('ov-tts').textContent = !s.use_tts ? '已关闭' : (s.tts_ready ? '已就绪' : (s.tts_loading ? '热身中' : '等待中'));
+
+    // Outfit avatars synced across MomoTalk
+    const curMeta = getOutfitMeta(s.outfit || 'original');
+    if (!previewOutfit) previewOutfit = curMeta.key;
+    $('chat-list-av').src = curMeta.avatar;
+    $('chat-hd-av').src = curMeta.avatar;
+    renderStudentList();
+    renderStudentProfile();
+
+    // Mood
+    if (s.mood) {
+      const m = s.mood;
+      const pct = Math.max(0, Math.min(100, m.mood));
+      $('ov-mood').textContent = `${m.mood} / 100`;
+      $('prof-mood-badge').textContent = `心情 ${m.mood} / 100 · ${m.label || '平稳'}`;
+      $('prof-mood-fill').style.width = `${pct}%`;
+      $('chat-hd-mood').textContent = `心情 ${m.mood} · ${m.label || '平稳'}`;
+      $('mood-val').textContent = `${m.mood} / 100`;
+      $('mood-label').textContent = m.label || '平稳';
+      $('mood-fill').style.width = `${pct}%`;
+      const emos = Object.entries(m.emotions || {});
+      $('mood-emos').innerHTML = emos.length
+        ? emos.map(([k, v]) => `<span class="pill">${esc(k)} +${v}</span>`).join('')
+        : '<span class="note">当前情绪平和</span>';
+      $('mood-reason').textContent = m.reason ? ('最近变化：' + m.reason) : '最近变化：无';
+      const hist = (m.history || []).slice(-5).reverse();
+      $('mood-hist').innerHTML = hist.length
+        ? '近期波动：' + hist.map((h) => `${h.mood}(${h.delta >= 0 ? '+' : ''}${h.delta})`).join(' ← ')
+        : '';
+    }
+
+    // Memories & Profile
+    const mems = s.memories || [];
+    const conf = mems.filter((x) => x.status === 'confirmed').length;
+    $('ov-mem').textContent = `${mems.length} 条`;
+    $('mem-count').textContent = `共 ${mems.length} 条（已确认 ${conf} · 待观察 ${mems.length - conf}）`;
+    const profEntries = Object.entries(s.profile || {});
+    $('profile-pills').innerHTML = profEntries.length
+      ? profEntries.map(([k, v]) => `<span class="pill">${esc(k)}：${esc(v)}</span>`).join('')
+      : '<span class="note">暂无先生档案字段，可在下方添加或等待对话自动沉淀</span>';
+    renderMemories();
+
+    // Proactive
+    if (s.proactive) {
+      const p = s.proactive;
+      $('pro-stat').textContent = `今日 ${p.sent_today}/${p.cfg.max_per_day} 次` + (p.in_quiet_hours ? '（免打扰中）' : '');
+      if (!proLoaded) {
+        $('pro-enabled').value = p.cfg.enabled ? '1' : '0';
+        $('pro-idle').value = p.cfg.min_idle_minutes;
+        $('pro-max').value = p.cfg.max_per_day;
+        $('pro-qstart').value = p.cfg.quiet_start;
+        $('pro-qend').value = p.cfg.quiet_end;
+        proLoaded = true;
+      }
+    }
+
+    // Features & Autostart
+    if (s.autostart != null) {
+      $('feat-autostart').checked = !!s.autostart;
+      $('feat-autostart-2').checked = !!s.autostart;
+    }
+    if (s.web_search_enabled != null) {
+      $('feat-web').checked = !!s.web_search_enabled;
+    }
+    if (s.desktop_sense) {
+      $('feat-sense').checked = !!s.desktop_sense.enabled;
+      $('sense-cur').textContent = s.desktop_sense.enabled
+        ? (s.desktop_sense.label || '感知运行中') : '已关闭';
+      $('sense-detail').textContent = s.desktop_sense.title
+        ? (`最近检测到活动：「${s.desktop_sense.label}」 — ${s.desktop_sense.title}`)
+        : '当前检测到的前台活动：暂无';
+    }
+
+    // Engine & Weights
+    if (!pickedModel) pickedModel = s.model || 'deepseek';
+    if (!pickedWeights) pickedWeights = s.weights || 'e10_e8';
+    renderEngineCards(s);
+    if (document.activeElement !== $('sel-tts')) $('sel-tts').value = s.use_tts ? '1' : '0';
+    const bSec = (s.load && s.load.brain != null) ? s.load.brain.toFixed(2) + 's' : '-';
+    const tSec = s.tts_loading ? '后台热身中' : ((s.load && s.load.tts != null) ? s.load.tts.toFixed(2) + 's' : '关');
+    const asrStr = s.asr ? (s.asr.loaded ? `已就绪 (${s.asr.load_sec || 0}s)` : (s.asr.available ? '待首次加载' : '未下载')) : '-';
+    $('eng-diag').textContent = `加载耗时：大脑 ${bSec} / 语音 ${tSec} / 本地 ASR ${asrStr} ｜ 最近错误：${s.error || '无'}`;
+
+    if (s.secretary) renderSecretary(s.secretary);
+
+    if (!sendingChat) renderHistory();
+  } catch (e) {
+    $('status-pill').className = 'status-pill err';
+    $('status-txt').textContent = '后端离线';
+  }
+}
+
+function renderEngineCards(s) {
+  const meta = {
+    deepseek: ['云端 DeepSeek', '推荐 · 0.3s 首字 · 0 显存占用'],
+    '8b': ['本地 Qwen3-8B', '全离线 · RX 7900 XT Vulkan'],
+    '14b': ['本地 Qwen3-14B', '高质量离线 · 需下载 14B GGUF'],
+  };
+  $('brain-cards').innerHTML = (s.available_models || []).map((m) => {
+    const [title, desc] = meta[m.key] || [m.key, m.kind];
+    const sel = pickedModel === m.key ? 'selected' : '';
+    const dis = m.available ? '' : 'disabled';
+    const cur = s.model === m.key ? '当前' : (m.available ? '可用' : '未下载');
+    return `<div class="opt-card ${sel} ${dis}" onclick="pickedModel='${m.key}';renderEngineCards(latestState)">
+      <div class="opt-title"><span>${esc(title)}</span><span class="note">${cur}</span></div>
+      <div class="opt-desc">${esc(desc)}</div>
+    </div>`;
+  }).join('');
+
+  const wDesc = {
+    e10_e8: '默认均衡版 · 自然清晰',
+    e15_e16: '高轮次微调 · 声线更贴近',
+    e15_e24: '最深微调 · 情感起伏更强',
+  };
+  $('weight-cards').innerHTML = (s.available_weights || []).map((w) => {
+    const sel = pickedWeights === w ? 'selected' : '';
+    const cur = s.weights === w ? '当前' : '';
+    return `<div class="opt-card ${sel}" onclick="pickedWeights='${w}';renderEngineCards(latestState)">
+      <div class="opt-title"><span>${esc(w)}</span><span class="note">${cur}</span></div>
+      <div class="opt-desc">${esc(wDesc[w] || '优香微调权重')}</div>
+    </div>`;
+  }).join('');
+}
+
+function setMemFilter(f, el) {
+  memFilter = f;
+  document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
+  el.classList.add('active');
+  renderMemories();
+}
+
+function renderMemories() {
+  const all = (latestState && latestState.memories) || [];
+  const list = all.filter((m) => {
+    if (memFilter === 'confirmed') return m.status === 'confirmed';
+    if (memFilter === 'pending') return m.status !== 'confirmed';
+    if (memFilter === 'pinned') return !!m.pinned;
+    return true;
+  });
+  if (!list.length) {
+    $('mem-list').innerHTML = '<div class="empty">当前筛选下没有记忆条目</div>';
+    return;
+  }
+  $('mem-list').innerHTML = list.map((m) => {
+    const stTag = m.pinned ? '<span class="pill pin">★ 置顶</span>'
+      : (m.status === 'confirmed' ? '<span class="pill">已确认</span>'
+        : '<span class="pill pending">待观察</span>');
+    const confirmBtn = m.status !== 'confirmed'
+      ? `<button class="btn sm" onclick="confirmMem(${m.id})">确认</button>` : '';
+    return `<div class="mem-item">
+      <div>
+        <div class="selectable" style="font-weight:600;color:#1E293B;">${esc(m.content)}</div>
+        <div class="mem-meta">${stTag}<span>类型：${esc(m.kind)}</span><span>证据 ×${m.evidence_count}</span></div>
+      </div>
+      <div class="inline" style="flex-shrink:0;">
+        ${confirmBtn}
+        <button class="btn sm" onclick="pinMem(${m.id})">${m.pinned ? '取消置顶' : '置顶'}</button>
+        <button class="btn danger sm" onclick="delMem(${m.id})">删</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderHistory() {
+  const all = (latestState && latestState.history) || [];
+  $('chat-turn-badge').textContent = `${all.length} 轮`;
+  if (all.length) {
+    const last = all[all.length - 1];
+    const lastLine = (last.lines && last.lines[last.lines.length - 1]) || null;
+    $('chat-last-preview').textContent = lastLine ? lastLine.zh : (last.user || '…');
+  } else {
+    $('chat-last-preview').textContent = '点击右侧开始和优香对话…';
+  }
+
+  const q = ($('hist-search').value || '').trim().toLowerCase();
+  const list = all.filter((t) => {
+    if (!q) return true;
+    const blob = (t.user || '') + ' ' + (t.lines || []).map((l) => (l.zh || '') + ' ' + (l.ja || '')).join(' ');
+    return blob.toLowerCase().includes(q);
+  });
+
+  const feed = $('history-feed');
+  if (!list.length) {
+    feed.innerHTML = '<div class="empty">还没有匹配的 MomoTalk 对话记录，在下方输入一句和优香聊聊吧～</div>';
+    return;
+  }
+
+  const av = getOutfitMeta((latestState && latestState.outfit) || 'original').avatar;
+  const wasAtBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+
+  feed.innerHTML = list.map((t) => {
+    const yBlocks = (t.lines || []).map((l, idx) =>
+      `<div class="msg-y">
+        <img src="${av}" alt="优香" style="${idx > 0 ? 'visibility:hidden;' : ''}">
+        <div class="msg-y-col">
+          ${idx === 0 ? '<div class="msg-y-name">优香</div>' : ''}
+          <div class="bbl">
+            <div>${esc(l.zh)}</div>
+            ${l.ja ? `<div class="ja">${esc(l.ja)}</div>` : ''}
+            <div class="tags">${esc(l.emotion || '')} · ${esc(l.motion || '')}</div>
+          </div>
+        </div>
+      </div>`
+    ).join('');
+    const userBlock = (t.user === '(主动搭话)' || t.user === '（主动搭话）')
+      ? '<div class="chat-sys-divider">优香主动发来了消息</div>'
+      : `<div class="msg-u"><div class="bbl">${esc(t.user)}</div></div>`;
+    return `${userBlock}${yBlocks}`;
+  }).join('');
+
+  if (wasAtBottom) {
+    feed.scrollTop = feed.scrollHeight;
+  }
+}
+
+async function sendMomoChat(e) {
+  e.preventDefault();
+  if (sendingChat) return;
+  const inp = $('momo-input');
+  const text = inp.value.trim();
+  if (!text) return;
+
+  sendingChat = true;
+  inp.value = '';
+  $('momo-send-btn').disabled = true;
+
+  const feed = $('history-feed');
+  const av = getOutfitMeta((latestState && latestState.outfit) || 'original').avatar;
+  feed.insertAdjacentHTML('beforeend',
+    `<div class="msg-u"><div class="bbl">${esc(text)}</div></div>
+     <div class="msg-y" id="momo-typing">
+       <img src="${av}" alt="优香">
+       <div class="msg-y-col">
+         <div class="msg-y-name">优香</div>
+         <div class="bbl" style="opacity:0.78;">正在输入…</div>
+       </div>
+     </div>`
+  );
+  feed.scrollTop = feed.scrollHeight;
+
+  try {
+    const res = await post('/api/chat', { text });
+    if (res.error) toast('发送失败：' + res.error);
+  } catch (err) {
+    toast('发送失败：网络异常');
+  } finally {
+    sendingChat = false;
+    $('momo-send-btn').disabled = false;
+    await refresh();
+    feed.scrollTop = feed.scrollHeight;
+  }
+}
+
+async function switchOutfit(outfit) {
+  previewOutfit = outfit;
+  if (shell && shell.petSetOutfit) shell.petSetOutfit(outfit);
+  else await post('/api/outfit', { outfit });
+  toast('已为优香换装：' + getOutfitMeta(outfit).name);
+  setTimeout(refresh, 350);
+}
+function togglePet() {
+  if (shell && shell.petToggleShow) shell.petToggleShow();
+  else toast('请在桌宠客户端内使用此快捷控制');
+}
+function resetPetPos() {
+  if (shell && shell.petResetPos) { shell.petResetPos(); toast('已重置桌宠位置到右下角'); }
+  else toast('请在桌宠客户端内使用');
+}
+
+async function applyConfig() {
+  $('btn-apply').disabled = true;
+  toast('正在热切换引擎…');
+  try {
+    const j = await post('/api/switch', {
+      model: pickedModel,
+      use_tts: $('sel-tts').value === '1',
+      weights: pickedWeights,
+    });
+    toast(j.ok ? '已提交引擎切换，后台热身中' : ('切换失败：' + (j.error || '')));
+  } finally {
+    setTimeout(() => { $('btn-apply').disabled = false; refresh(); }, 1000);
+  }
+}
+
+async function saveProfile() {
+  const k = $('prof-k').value.trim();
+  if (!k) return;
+  await post('/api/profile/set', { key: k, value: $('prof-v').value.trim() });
+  $('prof-k').value = ''; $('prof-v').value = '';
+  toast('先生档案已更新');
+  refresh();
+}
+async function addMemory() {
+  const content = $('mem-input').value.trim();
+  if (!content) return;
+  await post('/api/memory/add', { content, kind: $('mem-kind').value, pinned: $('mem-pin').checked });
+  $('mem-input').value = ''; $('mem-pin').checked = false;
+  toast('已写入长期记忆');
+  refresh();
+}
+async function confirmMem(id) { await post('/api/memory/confirm', { id }); toast('已确认为长期记忆'); refresh(); }
+async function pinMem(id) { await post('/api/memory/pin', { id }); refresh(); }
+async function delMem(id) { await post('/api/memory/delete', { id }); toast('已删除记忆'); refresh(); }
+async function testRecall() {
+  const q = $('recall-q').value.trim();
+  if (!q) return;
+  const res = await post('/api/memory/recall', { query: q });
+  const hits = res.hits || [];
+  $('recall-out').textContent = hits.length
+    ? ('命中 ' + hits.length + ' 条：' + hits.map((h) => h.content).join(' ｜ '))
+    : '没有命中已确认的长期记忆。';
+}
+async function resetMood() { await post('/api/mood/reset'); toast('心情已重置到 70'); refresh(); }
+
+async function toggleAutostart(on) {
+  $('feat-autostart').checked = !!on;
+  $('feat-autostart-2').checked = !!on;
+  const j = await post('/api/features', { autostart: !!on });
+  toast(j.ok ? (on ? '已开启开机自动启动' : '已关闭开机自动启动') : ('设置失败：' + (j.error || '')));
+  refresh();
+}
+
+async function saveFeatures() {
+  const j = await post('/api/features', {
+    web_search: $('feat-web').checked,
+    desktop_sense: $('feat-sense').checked,
+  });
+  toast(j.ok ? '感知与联网开关已更新' : '更新失败');
+  refresh();
+}
+
+async function saveProactive() {
+  const j = await post('/api/proactive/config', {
+    enabled: $('pro-enabled').value === '1',
+    min_idle_minutes: Number($('pro-idle').value || 45),
+    max_per_day: Number($('pro-max').value || 4),
+    quiet_start: $('pro-qstart').value || '23:30',
+    quiet_end: $('pro-qend').value || '08:30',
+  });
+  toast(j.ok ? '主动搭话配置已保存' : '保存失败');
+  refresh();
+}
+async function triggerProactive() {
+  const j = await post('/api/proactive/trigger');
+  toast(j.ok ? '已触发！优香马上主动开口～' : ('触发失败：' + (j.error || '引擎忙')));
+}
+async function clearHistory(all) {
+  if (all && !confirm('确定清空 SQLite 里的全部对话历史吗？（不会删除长期记忆）')) return;
+  await post('/api/clear', { all: !!all });
+  toast(all ? '已清空全部对话历史' : '已清空当前工作上下文');
+  refresh();
+}
+
+// ===== Local SenseVoice-Small Voice Input inside MomoTalk =====
+async function toggleMomoVoice() {
+  if (!window.YuukaVoice) { toast('语音模块未加载'); return; }
+  const btn = $('momo-mic-btn');
+  const inp = $('momo-input');
+  if (!window.YuukaVoice.isRecording()) {
+    try {
+      await window.YuukaVoice.start();
+      btn.classList.add('rec');
+      inp.placeholder = '正在聆听先生说话…（再次点击麦克风结束并识别）';
+      toast('开始录音，说完再点一次麦克风');
+    } catch (err) {
+      toast('无法访问麦克风：' + (err.message || err));
+    }
+  } else {
+    btn.classList.remove('rec');
+    inp.placeholder = '识别语音中…';
+    try {
+      const res = await window.YuukaVoice.stopAndTranscribe();
+      inp.placeholder = '给优香发一条 MomoTalk…（回车发送）';
+      if (res && res.ok && res.text) {
+        inp.value = res.text;
+        toast(`识别完成（${res.elapsed_ms || 0}ms）`);
+        sendMomoChat({ preventDefault: () => {} });
+      } else if (res && res.error) {
+        toast('语音识别失败：' + res.error);
+      } else {
+        toast('没有检测到清晰语音');
+      }
+    } catch (err) {
+      inp.placeholder = '给优香发一条 MomoTalk…（回车发送）';
+      toast('语音识别出错');
+    }
+  }
+}
+
+// ===== Seminar Secretary (Pomodoro & Budget) =====
+let lastSecretary = null;
+function fmtClock(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  const p = (n) => String(n).padStart(2, '0');
+  return h > 0 ? `${p(h)}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
+}
+
+function renderTimersOnly() {
+  const sec = lastSecretary;
+  if (!sec) return;
+  const now = Date.now() / 1000;
+  const timers = sec.timers || [];
+  if (!timers.length) {
+    $('timer-list').innerHTML = '<div class="empty" style="padding:14px;">当前没有计时任务，点上方快捷按钮开启番茄钟或提醒吧～</div>';
+    return;
+  }
+  $('timer-list').innerHTML = timers.map((t) => {
+    const active = t.status === 'active';
+    const rem = active ? Math.max(0, Math.round(t.fire_at - now)) : 0;
+    const badge = t.kind === 'pomodoro' ? '<span class="pill pin">🍅 番茄钟</span>' : '<span class="pill">⏰ 提醒</span>';
+    const stateEl = active
+      ? `<span class="timer-clock">${fmtClock(rem)}</span><button class="btn danger sm" onclick="cancelTimer(${t.id})">取消</button>`
+      : `<span class="note">已提醒</span>`;
+    return `<div class="timer-card">
+      <div class="inline">${badge}<strong style="color:#1E293B;">${esc(t.label)}</strong></div>
+      <div class="inline">${stateEl}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderSecretary(sec) {
+  lastSecretary = sec;
+  renderTimersOnly();
+  const b = sec.budget || {};
+  $('sec-month-badge').textContent = (b.month || '本月') + ' 账本';
+  if (document.activeElement !== $('bud-limit')) {
+    $('bud-limit').value = b.budget != null ? b.budget : 2000;
+  }
+  $('bud-spent').textContent = `¥ ${(b.spent || 0).toFixed(2)}`;
+  $('bud-of').textContent = `/ 预算 ¥ ${(b.budget || 0).toFixed(0)}（${b.percent || 0}%）`;
+  const remEl = $('bud-remain');
+  if (b.over_budget) {
+    remEl.className = 'pill pin';
+    remEl.textContent = `已超支 ¥ ${Math.abs(b.remaining || 0).toFixed(2)}！`;
+  } else {
+    remEl.className = 'pill';
+    remEl.textContent = `剩余 ¥ ${(b.remaining || 0).toFixed(2)}`;
+  }
+  const fill = $('bud-fill');
+  fill.style.width = `${Math.min(100, Math.max(0, b.percent || 0))}%`;
+  fill.classList.toggle('over', !!b.over_budget);
+
+  const cats = b.by_category || [];
+  $('bud-cats').innerHTML = cats.length
+    ? cats.map((c) => `<span class="pill">${esc(c.category)} ¥${c.total.toFixed(1)}</span>`).join('')
+    : '<span class="note">本月还没有记账记录</span>';
+
+  const items = b.items || [];
+  if (!items.length) {
+    $('exp-list').innerHTML = '<div class="empty" style="padding:14px;">还没有支出记录，先生花钱记得跟会计报备哦～</div>';
+  } else {
+    $('exp-list').innerHTML = items.map((it) => {
+      const dt = new Date((it.created_at || 0) * 1000);
+      const tStr = `${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+      return `<div class="mem-item">
+        <div>
+          <span class="pill" style="margin-right:6px;">${esc(it.category)}</span>
+          <strong style="color:#1E293B;">¥ ${Number(it.amount).toFixed(2)}</strong>
+          <span class="note" style="margin-left:8px;">${esc(it.note || '无备注')} · ${tStr}</span>
+        </div>
+        <button class="btn danger sm" onclick="delExpense(${it.id})">删</button>
+      </div>`;
+    }).join('');
+  }
+}
+
+async function quickTimer(label, minutes, kind) {
+  const j = await post('/api/secretary/timer/add', { label, minutes, kind });
+  if (j.ok) { toast(`已启动：${label}（${minutes} 分钟）`); if (j.secretary) renderSecretary(j.secretary); }
+  else toast('创建失败：' + (j.error || ''));
+}
+async function addCustomTimer() {
+  const label = $('tm-label').value.trim() || '定时提醒';
+  const minutes = Number($('tm-mins').value || 15);
+  await quickTimer(label, minutes, 'reminder');
+  $('tm-label').value = '';
+}
+async function cancelTimer(id) {
+  const j = await post('/api/secretary/timer/cancel', { id });
+  if (j.ok && j.secretary) renderSecretary(j.secretary);
+  toast('已取消倒计时');
+}
+async function saveBudget() {
+  const val = Number($('bud-limit').value || 0);
+  const j = await post('/api/secretary/budget', { monthly_limit: val });
+  if (j.ok) { toast(`月度预算已更新为 ¥${val}`); if (j.secretary) renderSecretary(j.secretary); }
+}
+async function addExpense() {
+  const amt = Number($('exp-amt').value);
+  if (!amt || amt <= 0) { toast('请输入正确的金额'); return; }
+  const j = await post('/api/secretary/expense/add', {
+    amount: amt,
+    category: $('exp-cat').value,
+    note: $('exp-note').value.trim(),
+  });
+  if (j.ok) {
+    $('exp-amt').value = '';
+    $('exp-note').value = '';
+    toast(`已记账 ¥${amt.toFixed(2)}`);
+    if (j.secretary) renderSecretary(j.secretary);
+  } else {
+    toast('记账失败：' + (j.error || ''));
+  }
+}
+async function delExpense(id) {
+  const j = await post('/api/secretary/expense/delete', { id });
+  if (j.ok && j.secretary) renderSecretary(j.secretary);
+  toast('已删除记录');
+}
+
+refresh();
+setInterval(refresh, 4000);
+setInterval(renderTimersOnly, 1000);
+</script>
+</body>
+</html>

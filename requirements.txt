@@ -1,0 +1,11 @@
+# Core runtime (Python 3.11+ recommended)
+numpy>=1.26.0
+
+# Local Semantic RAG Memory (BAAI/bge-small-zh-v1.5 ONNX, CPU, 0 VRAM)
+onnxruntime>=1.18.0
+tokenizers>=0.20.0
+
+# Local Voice Input ASR (SenseVoice-Small int8, CPU, 0 VRAM)
+sherpa-onnx>=1.10.0
+
+# Optional: GPT-SoVITS TTS dependencies live in your GPT-SoVITS venv

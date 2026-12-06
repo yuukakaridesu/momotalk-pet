@@ -1,0 +1,81 @@
+# =====================================================================
+# Personal runtime data & private memories (NEVER commit!)
+# =====================================================================
+core/data/memory/
+core/data/sessions/
+core/data/db/
+core/data/logs/
+core/data/brain/_tts/
+core/data/brain/_dev_*.log
+core/data/server.log
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# =====================================================================
+# Copyrighted game assets & local ML weights (users supply their own)
+# =====================================================================
+core/data/avatar/
+core/data/voice/
+core/data/canon/
+core/data/corpus/
+core/data/eval/
+core/data/brain/
+shell/prototype/web/model/
+shell/prototype/web/assets/
+assets/
+*.glb
+*.gltf
+*.vrm
+*.vrma
+*.pmx
+*.fbx
+*.vmd
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.gguf
+*.wav
+*.mp3
+*.ogg
+
+# =====================================================================
+# Secrets & local overrides (NEVER commit!)
+# =====================================================================
+.env
+.env.*
+!.env.example
+*.key
+config.local.*
+api_keys.*
+
+# =====================================================================
+# Binaries, Electron runtime & build artifacts
+# =====================================================================
+YuukaPet.exe
+shell/prototype/electron/dist/
+node_modules/
+dist/
+out/
+build/
+.electron-builder-cache/
+*.exe
+*.dll
+*.pak
+*.dat
+
+# =====================================================================
+# Python / IDE / OS
+# =====================================================================
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

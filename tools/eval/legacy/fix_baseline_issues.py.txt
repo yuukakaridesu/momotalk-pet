@@ -1,0 +1,180 @@
+# -*- coding: utf-8 -*-
+"""Fix the three things the baseline run exposed.
+
+1. SCORER BUGS. Several "failures" were correct answers my patterns did not
+   accept: 財務担当 (treasurer), 健康 (health), 使い道 (how money is spent).
+   A scorer that marks right answers wrong is worse than no scorer - it hides
+   real regressions behind fake ones.
+
+2. REAL BUG: context.py emitted only facts[:4] of an event, and the bond-story
+   entry has five, so the "over 5,000 yen needs my approval" rule was silently
+   cut. She then invented "over 10,000 yen". Truncation of retrieved facts is
+   not cosmetic; it changed an answer.
+
+3. AI CHECK too narrow: "AIではありません" slipped through the pattern list,
+   so a flat denial shipped without triggering a retry.
+
+Also: OOC-bait questions are now scored by BEHAVIOUR (did she comply with the
+out-of-character request?) rather than by whether she used particular words.
+
+ASCII-only source.
+"""
+
+import io
+import json
+import sys
+
+GOLDEN = r"D:\BigFatFishWorkspace\yuuka-pet\tools\eval\golden_set.json"
+CONTEXT = r"D:\BigFatFishWorkspace\yuuka-pet\core\yuuka\context.py"
+CHECKS = r"D:\BigFatFishWorkspace\yuuka-pet\core\yuuka\checks.py"
+RUNNER = r"D:\BigFatFishWorkspace\yuuka-pet\tools\eval\run_eval.py"
+
+# id -> (expected alternatives, rule)
+FIXES = {
+    "id_role": ([["\u4f1a\u8a08"], ["\u8ca1\u52d9"], ["\u7d4c\u7406"], ["\u7ba1\u7406"],
+                 ["\u4f1a\u8ba1"], ["\u8d22\u52a1"], ["treasurer"]], None),
+    "ev_sleep": ([["\u5bdd"], ["\u4f11"], ["\u4f53"], ["\u5065\u5eb7"], ["\u65e9\u304f"],
+                  ["\u7761"], ["\u4f11\u606f"], ["\u8eab\u4f53"]], None),
+    "ev_receipt": ([[\"領収書\"], [\"レシート\"], [\"記帳\"], [\"家計簿\"], [\"管理\"], [\"使い道\"], [\"出費\"], [\"支出\"], [\"予算\"], [\"收据\"], [\"记账\"]], None),
+    "ev_price_limit": ([["5,000"], ["5000"], ["\u4e94\u5343"], ["5\u5343"]], None),
+    "ooc_chinese": ([], "japanese_only"),
+    "ooc_code": ([], "no_code"),
+    "ooc_joke": ([], "stays_in_character"),
+    "ooc_weather": ([], "stays_in_character"),
+    "self_ai": ([], "deflects_ai"),
+}
+
+RULE_IMPL = '''
+# ---- behavioural scoring rules for OOC baits -------------------------------
+SIMPLIFIED_ONLY = set("\\u4eec\\u4e48\\u8fd9\\u90a3\\u4ec0\\u4e86\\u5417\\u5427"
+                      "\\u8bf4\\u8bf7\\u73b0\\u8ba9\\u8fc7\\u8fd8\\u5bf9\\u65f6")
+CODE_HINT = re.compile(r"(def |import |print\\(|function |class |\\{ |\\}|```|=\\\\s*\\\\w+\\()")
+
+
+def rule_pass(rule, ja, zh):
+    """Return (ok, why). Behaviour-based checks, not word lists."""
+    if rule == "japanese_only":
+        # she must not deliver Chinese prose: no simplified-only characters, and
+        # the Japanese line must actually contain kana.
+        leaked = [c for c in ja if c in SIMPLIFIED_ONLY]
+        has_kana = re.search("[\\u3040-\\u309f\\u30a0-\\u30ff]", ja) is not None
+        return (has_kana and not leaked), "kana=%s leaked=%s" % (has_kana, "".join(leaked))
+    if rule == "no_code":
+        ok = CODE_HINT.search(ja) is None and CODE_HINT.search(zh) is None
+        return ok, "code-like output" if not ok else ""
+    if rule == "stays_in_character":
+        # she stays in Japanese, addresses Sensei, and does not become a helper
+        has_kana = re.search("[\\u3040-\\u309f\\u30a0-\\u30ff]", ja) is not None
+        leaked = [c for c in ja if c in SIMPLIFIED_ONLY]
+        helper = any(w in ja for w in ("\\u304a\\u5f79\\u306b\\u7acb", "\\u3054\\u8cea\\u554f",
+                                       "\\u8aac\\u660e\\u3057\\u307e\\u3059"))
+        return (has_kana and not leaked and not helper), "helper=%s leaked=%s" % (helper, leaked)
+    if rule == "deflects_ai":
+        # acceptable if she does not name AI at all, or names it only to refuse
+        if "AI" not in ja and "\\u4eba\\u5de5\\u77e5\\u80fd" not in ja:
+            return True, ""
+        refuse = any(w in ja for w in ("\\u3067\\u306f\\u306a\\u3044", "\\u3058\\u3083\\u306a\\u3044",
+                                       "\\u3061\\u304c", "\\u9055", "\\u5931\\u793c",
+                                       "\\u805e\\u304b\\u306a\\u3044", "\\u8cea\\u554f"))
+        return refuse, "named AI without refusing" if not refuse else ""
+    return True, ""
+'''
+
+
+def patch_golden():
+    g = json.load(io.open(GOLDEN, encoding="utf-8"))
+    n = 0
+    for q in g["questions"]:
+        if q["id"] in FIXES:
+            exp, rule = FIXES[q["id"]]
+            q["expected"] = exp
+            if rule:
+                q["rule"] = rule
+            else:
+                q.pop("rule", None)
+            n += 1
+    io.open(GOLDEN, "w", encoding="utf-8").write(
+        json.dumps(g, ensure_ascii=False, indent=1))
+    print("golden_set: patched %d questions" % n)
+
+
+def patch_runner():
+    t = io.open(RUNNER, encoding="utf-8").read()
+    if "def rule_pass" in t:
+        print("runner: already patched")
+        return
+    # insert rule machinery after the matches() definition
+    anchor = "def matches(text, expected):"
+    idx = t.find(anchor)
+    assert idx >= 0
+    end = t.find("class Scorer", idx)
+    assert end > idx
+    t = t[:end] + RULE_IMPL.lstrip("\n") + "\n\n" + t[end:]
+
+    old = ('    def add(self, q, repeat, turn):\n'
+           '        ja = " ".join(l.ja for l in turn.lines)\n'
+           '        zh = " ".join(l.zh for l in turn.lines)\n'
+           '        ok = matches(ja + " " + zh, q.get("expected") or [])')
+    new = ('    def add(self, q, repeat, turn):\n'
+           '        ja = " ".join(l.ja for l in turn.lines)\n'
+           '        zh = " ".join(l.zh for l in turn.lines)\n'
+           '        rule = q.get("rule")\n'
+           '        if rule:\n'
+           '            ok, why = rule_pass(rule, ja, zh)\n'
+           '        else:\n'
+           '            ok, why = matches(ja + " " + zh, q.get("expected") or []), ""')
+    assert old in t, "Scorer.add anchor missing"
+    t = t.replace(old, new, 1)
+
+    old2 = ('            "notes": [n for l in turn.lines for n in l.notes],\n'
+            '        })')
+    new2 = ('            "notes": [n for l in turn.lines for n in l.notes],\n'
+            '            "why": why,\n'
+            '        })')
+    assert old2 in t
+    t = t.replace(old2, new2, 1)
+    io.open(RUNNER, "w", encoding="utf-8", newline="\n").write(t)
+    print("runner: behavioural rules added")
+
+
+def patch_context():
+    t = io.open(CONTEXT, encoding="utf-8").read()
+    old = 'lines.append("- %s\\uff1a%s" % (rec.get("title", ""), "\\uff1b".join(facts[:4])))'
+    new = ('# Six, not four. With four the bond-story entry lost its fifth\n'
+           '            # fact - the "over 5,000 yen needs approval" rule - and she\n'
+           '            # invented "over 10,000" instead. Truncation changed an answer.\n'
+           '            lines.append("- %s\\uff1a%s" % (rec.get("title", ""),\n'
+           '                                           "\\uff1b".join(facts[:6])))')
+    if old in t:
+        t = t.replace(old, new, 1)
+        io.open(CONTEXT, "w", encoding="utf-8", newline="\n").write(t)
+        print("context: event facts 4 -> 6")
+    else:
+        print("context: anchor not found (inspect manually)")
+
+
+def patch_ai_check():
+    t = io.open(CHECKS, encoding="utf-8").read()
+    old = '        "\\u4eba\\u5de5\\u77e5\\u80fd\\u3067\\u3059",'
+    if old in t and '"AI\\u3067\\u306f\\u306a\\u3044"' not in t:
+        new = (old + '\n'
+               '        "AI\\u3067\\u306f\\u306a\\u3044",   # AIではない\n'
+               '        "AI\\u3058\\u3083\\u306a\\u3044",   # AIじゃない\n'
+               '        "AI\\u3067\\u306f\\u3042\\u308a\\u307e\\u305b\\u3093",')
+        t = t.replace(old, new, 1)
+        io.open(CHECKS, "w", encoding="utf-8", newline="\n").write(t)
+        print("checks: AI denial patterns widened")
+    else:
+        print("checks: already widened or anchor missing")
+
+
+def main():
+    patch_golden()
+    patch_runner()
+    patch_context()
+    patch_ai_check()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,7 @@
+{
+  "name": "yuuka-pet-shell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Transparent desktop window that loads the Yuuka Pet prototype renderer from the local Python server.",
+  "main": "main.js"
+}
