@@ -675,47 +675,54 @@ class Handler(BaseHTTPRequestHandler):
                         "detail": _state["last_error"]}, 503)
             return
 
-        box = {"done": False}
+        if _state["busy"]:
+            self._json({"error": "engine busy, please wait"}, 409)
+            return
+
         _state["busy"] = True
-        _turn_queue.put((text, box))
-
-        # wait for this turn (serialised). TTS on CPU makes a turn take a few
-        # seconds, so the client shows a "thinking" indicator meanwhile.
-        deadline = time.time() + 300
-        while not box.get("done") and time.time() < deadline:
-            time.sleep(0.1)
-
-        if not box.get("done"):
+        lines, audios, errors, meta, arith, retried = [], {}, [], {}, [], False
+        try:
+            for ev in _engine.ask_stream(text, is_proactive=False):
+                et = ev.get("type")
+                if et == "lines":
+                    lines = ev.get("lines") or []
+                    meta = ev.get("meta") or {}
+                    arith = ev.get("arithmetic") or []
+                elif et == "audio":
+                    audios[int(ev.get("index") or 1)] = ev.get("url")
+                elif et == "done":
+                    errors = ev.get("errors") or []
+                    retried = bool(ev.get("retried"))
+            _state["turns"] += 1
+        except Exception as exc:
+            self._json({"error": "%s: %s" % (type(exc).__name__, exc)}, 500)
+            return
+        finally:
             _state["busy"] = False
-            self._json({"error": "turn timed out"}, 504)
-            return
-        if box.get("error"):
-            self._json({"error": box["error"], "trace": box.get("trace")}, 500)
-            return
 
-        res = box["result"]
-        lines = []
-        for ln, wav in res.audio:
-            lines.append({"ja": ln.ja, "zh": ln.zh, "emotion": ln.emotion,
-                          "motion": ln.motion, "gaze": ln.gaze,
-                          "audio": "/api/audio/" + os.path.basename(wav),
-                          "notes": ln.notes})
-        # a line whose synthesis failed still deserves to be shown
-        spoken_ja = {l["ja"] for l in lines}
-        for ln in res.lines:
-            if ln.ja not in spoken_ja:
-                lines.append({"ja": ln.ja, "zh": ln.zh, "emotion": ln.emotion,
-                              "motion": ln.motion, "gaze": ln.gaze,
-                              "audio": None, "notes": ln.notes})
+        items = [
+            {
+                "ja": ln.get("ja", ""),
+                "zh": ln.get("zh", ""),
+                "emotion": ln.get("emotion", "neutral"),
+                "motion": ln.get("motion", "idle"),
+                "gaze": ln.get("gaze", "at_user"),
+                "audio": audios.get(i),
+                "notes": ln.get("notes") or [],
+            }
+            for i, ln in enumerate(lines, 1)
+        ]
+        # Forward to desktop 3D pet so Yuuka speaks + lip-syncs + shows bubble in sync!
+        if items:
+            _proactive.enqueue_display({"ts": int(time.time()), "lines": items})
 
         self._json({
-            "user": res.user,
-            "lines": lines,
-            "errors": res.errors,
-            "retried": getattr(res, "retried", False),
-            "arithmetic": [{"phrase": h["phrase"], "value": h["display"]}
-                           for h in (getattr(res, "arithmetic", []) or [])],
-            "meta": res.meta,
+            "user": text,
+            "lines": items,
+            "errors": errors,
+            "retried": retried,
+            "arithmetic": arith,
+            "meta": meta,
         })
 
     # ------------------------------------------------------- streaming chat

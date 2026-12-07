@@ -137,6 +137,13 @@ class ProactiveScheduler(object):
             self.state["pending"] = self.state["pending"][-3:]
             self._save_locked()
 
+    def enqueue_display(self, payload):
+        """Queue a reply (e.g. from MomoTalk console) for desktop pet playback
+        without counting against the daily proactive quota."""
+        with self._lock:
+            self.state["pending"].append(payload)
+            self.state["pending"] = self.state["pending"][-3:]
+
     def pop_pending(self):
         with self._lock:
             if not self.state["pending"]:
