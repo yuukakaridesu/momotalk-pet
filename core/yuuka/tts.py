@@ -19,11 +19,79 @@ ASCII-only source.
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 
 from . import config
+
+_JA_WORD_MAP = [
+    ("momotalk", "モモトーク"),
+    ("deepseek", "ディープシーク"),
+    ("windows", "ウィンドウズ"),
+    ("github", "ギットハブ"),
+    ("python", "パイソン"),
+    ("docker", "ドッカー"),
+    ("linux", "リナックス"),
+    ("steam", "スチーム"),
+    ("sensei", "先生"),
+    ("wi-fi", "ワイファイ"),
+    ("wifi", "ワイファイ"),
+    ("bug", "バグ"),
+    ("app", "アプリ"),
+    ("vps", "ブイピーエス"),
+    ("vpn", "ブイピーエヌ"),
+    ("ssh", "エスエスエイチ"),
+    ("api", "エーピーアイ"),
+    ("url", "ユーアールエル"),
+    ("pdf", "ピーディーエフ"),
+    ("cpu", "シーピーユー"),
+    ("gpu", "ジーピーユー"),
+    ("llm", "エルエルエム"),
+    ("rag", "ラグ"),
+    ("tts", "ティーティーエス"),
+    ("asr", "エーエスアール"),
+    ("pc", "ピーシー"),
+    ("ai", "エーアイ"),
+    ("ok", "オーケー"),
+    ("qq", "キューキュー"),
+]
+
+_JA_LETTER_MAP = {
+    "A": "エー", "B": "ビー", "C": "シー", "D": "ディー", "E": "イー",
+    "F": "エフ", "G": "ジー", "H": "エイチ", "I": "アイ", "J": "ジェー",
+    "K": "ケー", "L": "エル", "M": "エム", "N": "エヌ", "O": "オー",
+    "P": "ピー", "Q": "キュー", "R": "アール", "S": "エス", "T": "ティー",
+    "U": "ユー", "V": "ブイ", "W": "ダブリュー", "X": "エックス",
+    "Y": "ワイ", "Z": "ゼット",
+}
+
+_LATIN_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z0-9\-]*")
+
+
+def sanitize_ja_for_tts(text):
+    """Replace Latin letters/acronyms with Katakana so GPT-SoVITS stays on
+    its pure Japanese G2P path and never trips over NLTK English data."""
+    if not text:
+        return ""
+
+    def _repl(m):
+        tok = m.group(0)
+        low = tok.lower()
+        for k, v in _JA_WORD_MAP:
+            if low == k:
+                return v
+        out = []
+        for ch in tok:
+            up = ch.upper()
+            if up in _JA_LETTER_MAP:
+                out.append(_JA_LETTER_MAP[up])
+            elif ch.isdigit():
+                out.append(ch)
+        return "".join(out)
+
+    return _LATIN_TOKEN_RE.sub(_repl, text)
 
 WORKER_SRC = r'''
 # -*- coding: utf-8 -*-
@@ -280,7 +348,8 @@ class TTSEngine(object):
             ref_text = f.read().strip()
         if not ref_text:
             raise TTSError("reference transcript is empty: %s" % self.ref_txt)
-        rec = self._submit({"text": text, "out": out_path,
+        clean_text = sanitize_ja_for_tts(text)
+        rec = self._submit({"text": clean_text, "out": out_path,
                             "ref_wav": self.ref_wav, "ref_text": ref_text})
         self.last_meta = rec
         return rec
